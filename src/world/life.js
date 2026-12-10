@@ -371,9 +371,9 @@ function makeHillSign() {
     side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(220, 34), mat);
-  const x = -40;
-  const z = -1020;
-  mesh.position.set(x, hillHeight(x, z) + 14, z);
+  const sx = -40;
+  const sz = -1020;
+  mesh.position.set(sx, hillHeight(sx, sz) + 14, sz);
   mesh.rotation.x = -0.35;
   mesh.userData.night = uniforms.uNight;
   return mesh;
