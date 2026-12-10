@@ -8,6 +8,7 @@ import { SURF, SURF_NAMES } from '../world/ground.js';
 import { PHYSICS_HZ } from '../config.js';
 import { clamp, lerp } from '../core/rng.js';
 import { shared } from '../world/environment.js';
+import { glowMaterial } from '../world/props.js';
 
 const STEP = 1 / PHYSICS_HZ;
 
@@ -25,6 +26,16 @@ export class PlayerCar {
     this.lightsOn = false;
     this.headlightPool = makeHeadlightPool();
     scene.add(this.headlightPool);
+    // Lamp glow sprites: two head (warm white), two tail (red).
+    this.headGlow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMaterial(0xfff1d6, { billboard: true, strength: 1.5 }), 2);
+    this.tailGlow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMaterial(0xff2a1a, { billboard: true, strength: 1.8 }), 2);
+    for (const g of [this.headGlow, this.tailGlow]) {
+      g.frustumCulled = false;
+      g.renderOrder = 3;
+      scene.add(g);
+    }
+    this.glowM = new THREE.Matrix4();
+    this.glowV = new THREE.Vector3();
     this.setCar(spec, color);
   }
 
@@ -131,6 +142,32 @@ export class PlayerCar {
     if (on) head.setRGB(2.2, 2.1, 1.8);
     else head.setRGB(0.75, 0.75, 0.72);
     if (p.gear < 0) tail.setRGB(1.6, 1.4, 1.4);
+
+    // Glow sprites follow the lamp positions (only visible at night via uNight).
+    {
+      const parts = m.parts;
+      const fx = -Math.sin(p.yaw);
+      const fz = -Math.cos(p.yaw);
+      const rx = Math.cos(p.yaw);
+      const rz = -Math.sin(p.yaw);
+      const w = this.spec.dims.width;
+      const tailH = this.spec.dims.height * 0.5;
+      for (let i = 0; i < 2; i++) {
+        const sd = i ? 1 : -1;
+        const hx = p.x + fx * -parts.noseZ + rx * sd * w * 0.33;
+        const hz = p.z + fz * -parts.noseZ + rz * sd * w * 0.33;
+        this.glowM.makeTranslation(hx, this.groundY + parts.lightY, hz);
+        this.glowM.scale(this.glowV.setScalar(on ? 1.6 : 0.001));
+        this.headGlow.setMatrixAt(i, this.glowM);
+        const tx = p.x + fx * -parts.tailZ + rx * sd * w * 0.34;
+        const tz = p.z + fz * -parts.tailZ + rz * sd * w * 0.34;
+        this.glowM.makeTranslation(tx, this.groundY + tailH, tz);
+        this.glowM.scale(this.glowV.setScalar(braking ? 1.5 : on ? 0.9 : 0.001));
+        this.tailGlow.setMatrixAt(i, this.glowM);
+      }
+      this.headGlow.instanceMatrix.needsUpdate = true;
+      this.tailGlow.instanceMatrix.needsUpdate = true;
+    }
 
     // Headlight pool on the road ahead (additive decal).
     const pool = this.headlightPool;

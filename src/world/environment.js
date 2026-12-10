@@ -234,6 +234,20 @@ export function hillHeight(x, z) {
   return rise * (0.55 + 0.75 * fbm(x * 0.004, z * 0.004, 7)) - 2;
 }
 
+// Distant scenery uses its own, much longer fog so ridgelines stay readable
+// with atmospheric perspective instead of vanishing into the city fog.
+export function farFog(mat, near = 300, far = 2600) {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `
+      #ifdef USE_FOG
+        float farF = smoothstep(${near.toFixed(1)}, ${far.toFixed(1)}, vFogDepth);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 0.25 + 0.75 * farF);
+      #endif`);
+  };
+  mat.customProgramCacheKey = () => `farfog-${near}-${far}`;
+  return mat;
+}
+
 function buildHills() {
   const size = 3200;
   const seg = 96;
@@ -262,7 +276,7 @@ function buildHills() {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const mat = farFog(new THREE.MeshLambertMaterial({ vertexColors: true }), 250, 2400);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = false;
   return mesh;
@@ -280,11 +294,11 @@ function buildHeadland() {
     pos.setY(i, y + (fbm(x * 0.01, z * 0.01, 11) - 0.5) * 30 * (y + 60) / 120);
   }
   geo.computeVertexNormals();
-  const land = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x55663e }));
+  const land = new THREE.Mesh(geo, farFog(new THREE.MeshLambertMaterial({ color: 0x55663e }), 400, 3200));
   land.scale.set(1.6, 1, 0.7);
   land.position.set(-1500, 20, 900);
   group.add(land);
-  const tower = new THREE.Mesh(new THREE.CylinderGeometry(3, 4.5, 28, 10), new THREE.MeshLambertMaterial({ color: 0xf0ece4 }));
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(3, 4.5, 28, 10), farFog(new THREE.MeshLambertMaterial({ color: 0xf0ece4 }), 400, 3200));
   tower.position.set(-1160, 90, 760);
   group.add(tower);
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(3, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff0c0 }));

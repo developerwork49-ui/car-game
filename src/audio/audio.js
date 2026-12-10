@@ -107,7 +107,10 @@ export class AudioSystem {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
-    this.master.connect(comp).connect(ctx.destination);
+    // Make-up gain after the compressor: phone speakers need a hot mix.
+    const makeup = ctx.createGain();
+    makeup.gain.value = 2.2;
+    this.master.connect(comp).connect(makeup).connect(ctx.destination);
     this.sfxBus = ctx.createGain();
     this.sfxBus.gain.value = this.volume.sfx;
     this.sfxBus.connect(this.master);
@@ -320,7 +323,7 @@ export class AudioSystem {
     const t = ctx.currentTime;
     const spec = e.spec;
     const on = p.engineOn;
-    e.out.gain.setTargetAtTime(on ? 0.55 : 0, t, on ? 0.08 : 0.25);
+    e.out.gain.setTargetAtTime(on ? 0.8 : 0, t, on ? 0.08 : 0.25);
     if (spec.electric) {
       const motor = Math.abs(p.rpm);
       const f1 = 60 + motor * 0.11;
@@ -357,8 +360,8 @@ export class AudioSystem {
     // Shift: brief dip + optional pop.
     if (p.shiftEvent > 0) {
       e.out.gain.cancelScheduledValues(t);
-      e.out.gain.setValueAtTime(0.25, t);
-      e.out.gain.setTargetAtTime(0.55, t + 0.12, 0.06);
+      e.out.gain.setValueAtTime(0.4, t);
+      e.out.gain.setTargetAtTime(0.8, t + 0.12, 0.06);
       if (spec.sound.pop > 0.3 && Math.random() < spec.sound.pop) this.pop(0.5);
     }
     // Lift-off crackle at high rpm.
