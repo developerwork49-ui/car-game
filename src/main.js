@@ -111,6 +111,9 @@ class Game {
         this.envMapper.register(this.player.model.mats);
         const start = this.save.pos || SPAWN;
         this.player.teleport(start.x, start.z, start.yaw);
+        // Sit on the actual ground (the save may be up on Ridge Drive).
+        const gh = this.world.ground.heightAt(start.x, start.z);
+        this.player.groundY = gh > -0.5 ? gh : 0;
         this.player.updateVisuals(0);
         this.player.physics.engineOn = false;
         this.rig.collision = this.world.collision;
