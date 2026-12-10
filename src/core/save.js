@@ -21,6 +21,7 @@ export const DEFAULT_SAVE = {
     camera: 'chase',
     showFps: false,
     weather: true,
+    vibration: true,
   },
   hour: 17.4,
   pos: null,

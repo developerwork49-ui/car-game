@@ -301,6 +301,7 @@ class Game {
   }
 
   haptic(ms) {
+    if (this.save.settings.vibration === false) return;
     try {
       if (window.AndroidBridge) window.AndroidBridge.vibrate(ms);
       else if (navigator.vibrate) navigator.vibrate(ms);

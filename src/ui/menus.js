@@ -376,6 +376,7 @@ export class Menus {
         <div class="set-row"><span>Time of day</span>${seg('timeFlow', [['true', 'Flowing'], ['false', 'Frozen']])}</div>
         <div class="set-row"><span>Jump to</span><div class="seg"><button class="btn" data-h="7">Dawn</button><button class="btn" data-h="13">Noon</button><button class="btn" data-h="17.6">Golden hour</button><button class="btn" data-h="21.5">Night</button></div></div>
         <div class="set-row"><span>Weather</span>${seg('weather', [['true', 'Dynamic'], ['false', 'Always clear']])}</div>
+        <div class="set-row"><span>Vibration</span>${seg('vibration', [['true', 'On'], ['false', 'Off']])}</div>
         <div class="set-row"><span>Show FPS</span>${seg('showFps', [['true', 'On'], ['false', 'Off']])}</div>
         <div class="set-row"><span>Progress</span><button class="btn small" data-a="wipe">Reset all progress</button></div>
         <div style="margin-top:14px;text-align:right"><button class="btn primary" data-a="back">Done</button></div>
