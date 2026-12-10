@@ -87,6 +87,7 @@ export class Menus {
           <div class="stat"><b>${Object.keys(g.save.traps || {}).length}/6</b><span>Speed traps</span></div>
           <div class="stat"><b>${Math.max(0, ...Object.values(g.save.traps || {}))} km/h</b><span>Best trap</span></div>
           <div class="stat"><b>${Math.floor(st.playTime / 60)} min</b><span>Time driven</span></div>
+          <div class="stat"><b>${g.save.climb && g.save.climb.best ? g.save.climb.best + 's' : '\u2014'}</b><span>Hill climb${g.save.climb && g.save.climb.medal ? ' \u2022 ' + g.save.climb.medal : ''}</span></div>
         </div>
         <div style="margin-top:14px;text-align:right"><button class="btn small" data-a="title">Save &amp; exit to title</button></div>
       </div>`);

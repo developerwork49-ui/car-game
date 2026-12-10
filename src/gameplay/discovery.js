@@ -53,6 +53,58 @@ export class SpeedTraps {
   }
 }
 
+// Ridge Drive hill climb: start line at the foot, finish at the overlook.
+export const HILL_CLIMB = {
+  startZ: -662, x0: 144, x1: 156,
+  finish: { x: 40, z: -1062, r: 15 },
+  medals: { gold: 36, silver: 44, bronze: 55 },
+  rewards: { gold: 1500, silver: 800, bronze: 400 },
+};
+
+export class HillClimb {
+  constructor(save) {
+    this.save = save;
+    if (!save.climb) save.climb = { best: 0, medal: null };
+    this.active = false;
+    this.t = 0;
+    this.prevZ = null;
+  }
+
+  // Returns an event: {type:'start'} | {type:'finish', time, medal, record, cash} | {type:'abort'} | null
+  update(dt, p) {
+    const H = HILL_CLIMB;
+    let ev = null;
+    const crossedNorth = this.prevZ !== null && this.prevZ > H.startZ && p.z <= H.startZ && p.x > H.x0 && p.x < H.x1;
+    if (!this.active && crossedNorth && p.speed > 1) {
+      this.active = true;
+      this.t = 0;
+      ev = { type: 'start' };
+    } else if (this.active) {
+      this.t += dt;
+      if (p.z > H.startZ + 15 || this.t > 150) {
+        this.active = false;
+        ev = { type: 'abort' };
+      } else if (Math.hypot(p.x - H.finish.x, p.z - H.finish.z) < H.finish.r) {
+        this.active = false;
+        const time = this.t;
+        const medal = time <= H.medals.gold ? 'gold' : time <= H.medals.silver ? 'silver' : time <= H.medals.bronze ? 'bronze' : null;
+        const rec = this.save.climb;
+        const record = !rec.best || time < rec.best;
+        if (record) rec.best = Math.round(time * 10) / 10;
+        const rank = { gold: 3, silver: 2, bronze: 1 };
+        let cash = 0;
+        if (medal && (rank[medal] || 0) > (rank[rec.medal] || 0)) {
+          cash = H.rewards[medal];
+          rec.medal = medal;
+        } else if (record) cash = 150;
+        ev = { type: 'finish', time, medal, record, cash, best: rec.best };
+      }
+    }
+    this.prevZ = p.z;
+    return ev;
+  }
+}
+
 export class Discovery {
   constructor(save) {
     this.save = save;

@@ -88,3 +88,18 @@ test('job offers stay valid across many refreshes', () => {
     assert.ok(jobs.offers.length >= 3, `only ${jobs.offers.length} offers at ${x},${z}`);
   }
 });
+
+test('hill climb times a run from the start line to the overlook', async () => {
+  const { HillClimb, HILL_CLIMB } = await import('../src/gameplay/discovery.js');
+  const save = {};
+  const hc = new HillClimb(save);
+  const p = { x: 150, z: -650, speed: 10 };
+  assert.equal(hc.update(0.1, p), null);
+  p.z = -665;
+  assert.equal(hc.update(0.1, p).type, 'start');
+  for (let i = 0; i < 340; i++) hc.update(0.1, { x: 150, z: -700, speed: 20 });
+  const ev = hc.update(0.1, { x: HILL_CLIMB.finish.x, z: HILL_CLIMB.finish.z, speed: 10 });
+  assert.equal(ev.type, 'finish');
+  assert.equal(ev.medal, 'gold');
+  assert.ok(ev.cash === HILL_CLIMB.rewards.gold && save.climb.best > 30);
+});

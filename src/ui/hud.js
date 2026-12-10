@@ -22,6 +22,7 @@ export class Hud {
       <svg class="arrow hidden" viewBox="-20 -20 40 40"><path d="M0 -16 L12 10 L0 4 L-12 10 Z" fill="#ffb454" stroke="#1a1208" stroke-width="2"/></svg>
       <div class="speech"></div>
       <div class="drift hidden"></div>
+      <div class="climb-timer hidden"></div>
       <div id="toasts"></div>
       <div class="banner"><small></small><span></span></div>
       <div class="radio-tag"></div>
@@ -41,7 +42,7 @@ export class Hud {
     this.$ = {
       mini: q('#minimap'), name: q('.st-name'), district: q('.st-district'), cash: q('.cash'), clock: q('.clock'),
       job: q('.job'), jobLabel: q('.job .label'), jobMeta: q('.job .meta'), arrow: q('.arrow'), speech: q('.speech'),
-      drift: q('.drift'), toasts: q('#toasts'), banner: q('.banner'), bannerKicker: q('.banner small'), bannerText: q('.banner span'),
+      drift: q('.drift'), timer: q('.climb-timer'), toasts: q('#toasts'), banner: q('.banner'), bannerKicker: q('.banner small'), bannerText: q('.banner span'),
       radio: q('.radio-tag'), pcCard: q('.pc-card'), pcName: q('.pc-n'), pcReward: q('.pc-r'), rpm: q('.rpm'), gear: q('.gear'), num: q('.num'), unit: q('.unit'), pause: q('[data-act=pause]'),
     };
     this.miniCtx = this.$.mini.getContext('2d');
@@ -123,6 +124,13 @@ export class Hud {
     this.$.radio.classList.add('show');
     clearTimeout(this.radioT);
     this.radioT = setTimeout(() => this.$.radio.classList.remove('show'), 2600);
+  }
+
+  timer(text) {
+    if (text === this.lastTimer) return;
+    this.lastTimer = text;
+    this.$.timer.textContent = text;
+    this.$.timer.classList.toggle('hidden', !text);
   }
 
   drift(points) {

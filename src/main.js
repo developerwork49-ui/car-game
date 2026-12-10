@@ -26,7 +26,7 @@ import { AudioSystem } from './audio/audio.js';
 import { Radio } from './audio/radio.js';
 import { Jobs, JOB_TYPES } from './gameplay/jobs.js';
 import { findRoute } from './gameplay/route.js';
-import { Discovery, Style, SpeedTraps, SPEED_TRAPS, POSTCARDS } from './gameplay/discovery.js';
+import { Discovery, Style, SpeedTraps, SPEED_TRAPS, POSTCARDS, HillClimb } from './gameplay/discovery.js';
 import { Marker, BayMarker } from './gameplay/markers.js';
 import { MapRenderer } from './ui/minimap.js';
 import { Hud } from './ui/hud.js';
@@ -124,7 +124,9 @@ class Game {
         this.discovery = new Discovery(this.save);
         this.style = new Style();
         this.traps = new SpeedTraps(this.save);
+        this.climb = new HillClimb(this.save);
         this.addTrapMarkers();
+        this.addClimbArch();
         this.offerMarkers = [0, 1, 2, 3].map(() => new Marker(this.scene, 0xffffff, { height: 45, radius: 2.2 }));
         this.targetMarker = new Marker(this.scene, 0xffb454, { height: 90, radius: 3 });
         this.bayMarker = new BayMarker(this.scene);
@@ -233,6 +235,36 @@ class Game {
       mesh.userData.cull = 0.5;
       this.scene.add(mesh);
     }
+  }
+
+  // Start/finish arch at the foot of Ridge Drive.
+  addClimbArch() {
+    const mat = new THREE.MeshLambertMaterial({ color: 0x2a2d33 });
+    const band = new THREE.MeshBasicMaterial({ color: 0xffb454 });
+    const g = new THREE.Group();
+    for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 5.5, 0.35), mat);
+      post.position.set(sx * 5.6, 2.75, 0);
+      g.add(post);
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.9, 0.3), band);
+    beam.position.y = 5.3;
+    g.add(beam);
+    // Checkered banner via canvas.
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 32;
+    const ctx = c.getContext('2d');
+    for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) {
+      ctx.fillStyle = (i + j) % 2 ? '#111' : '#eee';
+      ctx.fillRect(i * 8, j * 8, 8, 8);
+    }
+    const t = new THREE.CanvasTexture(c);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(11, 0.7), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
+    flag.position.set(0, 4.5, 0);
+    g.add(flag);
+    g.position.set(150, 0, -662);
+    this.scene.add(g);
   }
 
   // Speed-camera gantries over the road at each trap.
@@ -480,6 +512,7 @@ class Game {
     const p = this.player.physics;
     this.garageReturn = { x: p.x, z: p.z, yaw: p.yaw, engineOn: p.engineOn };
     this.player.teleport(-30, -60, Math.PI * 0.75);
+    this.culler.timer = 0;
     this.player.groundY = 0.15;
     this.player.updateVisuals(0);
     this.rig.orbit.target.copy(this.player.position);
@@ -525,6 +558,7 @@ class Game {
     const r = this.garageReturn;
     if (r) {
       this.player.teleport(r.x, r.z, r.yaw);
+      this.culler.timer = 0;
       this.player.physics.engineOn = r.engineOn;
       this.player.groundY = this.world.ground.heightAt(r.x, r.z);
       this.player.updateVisuals(0);
@@ -609,6 +643,7 @@ class Game {
       this.player.physics.engineOn = true;
       this.player.groundY = 0;
       this.rig.snap(this.player);
+      this.culler.timer = 0; // refresh distance culling at the new spot
     }
   }
 
@@ -860,6 +895,24 @@ class Game {
           this.hud.toast(`NEAR MISS +$${r.cash}`, 'good');
         } else if (r.type === 'driftFail') this.hud.toast('DRIFT LOST', 'bad');
       }
+      const climb = this.climb.update(dt, p);
+      if (climb) {
+        if (climb.type === 'start') {
+          this.hud.toast('HILL CLIMB  GO!', 'gold');
+          this.audio.ui('checkpoint');
+        } else if (climb.type === 'abort') {
+          this.hud.toast('Hill climb abandoned', 'bad');
+        } else {
+          this.save.cash += climb.cash;
+          const medal = climb.medal ? `${climb.medal.toUpperCase()} ` : '';
+          this.hud.toast(`HILL CLIMB ${climb.time.toFixed(1)}s  ${medal}${climb.record ? 'NEW BEST' : `(best ${climb.best}s)`}`, climb.medal ? 'gold' : 'info');
+          if (climb.cash) this.hud.toast(`+$${climb.cash}`, 'good');
+          this.audio.ui(climb.medal ? 'success' : 'checkpoint');
+          this.persist();
+        }
+      }
+      if (this.climb.active) this.hud.timer(`HILL CLIMB  ${this.climb.t.toFixed(1)}s`);
+      else this.hud.timer('');
       const trap = this.traps.check(p, dt);
       if (trap) {
         if (trap.record) {
