@@ -33,10 +33,10 @@ const at = (g, x, y, z) => g.translate(x, y, z);
 
 function lampGeometry() {
   return colored([
-    [at(new THREE.CylinderGeometry(0.09, 0.13, 7.6, 6), 0, 3.8, 0), 0x3a3d42],
+    [at(new THREE.CylinderGeometry(0.09, 0.13, 7.6, 5, 1, true), 0, 3.8, 0), 0x3a3d42],
     [at(new THREE.BoxGeometry(0.08, 0.08, 2.2), 0, 7.55, -1.05), 0x3a3d42],
     [at(new THREE.BoxGeometry(0.34, 0.12, 0.62), 0, 7.5, -2.05), 0x2c2e33],
-    [at(new THREE.CylinderGeometry(0.2, 0.24, 0.4, 6), 0, 0.2, 0), 0x2c2e33],
+    [at(new THREE.CylinderGeometry(0.2, 0.24, 0.4, 5, 1, true), 0, 0.2, 0), 0x2c2e33],
   ]);
 }
 
@@ -63,21 +63,26 @@ function palmGeometry() {
   // Gently curved trunk from stacked segments.
   let x = 0;
   let y = 0;
-  for (let i = 0; i < 6; i++) {
-    const seg = new THREE.CylinderGeometry(0.17 - i * 0.012, 0.21 - i * 0.012, 1.5, 6);
-    seg.rotateZ(-0.05 * i);
-    parts.push([at(seg, x, y + 0.75, 0), i % 2 ? 0x8a6a48 : 0x7a5c3e]);
-    x += Math.sin(0.05 * i) * 1.5;
-    y += 1.48;
+  for (let i = 0; i < 4; i++) {
+    const seg = new THREE.CylinderGeometry(0.16 - i * 0.015, 0.21 - i * 0.015, 2.25, 5, 1, true);
+    seg.rotateZ(-0.07 * i);
+    parts.push([at(seg, x, y + 1.12, 0), i % 2 ? 0x8a6a48 : 0x7a5c3e]);
+    x += Math.sin(0.07 * i) * 2.25;
+    y += 2.2;
   }
-  for (let k = 0; k < 8; k++) {
-    const frond = new THREE.BoxGeometry(0.5, 0.05, 3.2);
-    frond.translate(0, 0, 1.6);
-    frond.rotateX(0.45 + (k % 2) * 0.15);
-    frond.rotateY((k / 8) * Math.PI * 2);
+  for (let k = 0; k < 7; k++) {
+    // Each frond: a drooping two-panel leaf (4 triangles).
+    const frond = new THREE.PlaneGeometry(0.7, 3.4, 1, 2);
+    const pos = frond.attributes.position;
+    for (let v = 0; v < pos.count; v++) {
+      const yy = pos.getY(v) + 1.7; // 0..3.4 along the frond
+      pos.setXYZ(v, pos.getX(v) * (1 - yy / 4), -0.12 * yy * yy, yy);
+    }
+    frond.computeVertexNormals();
+    frond.rotateY((k / 7) * Math.PI * 2);
     parts.push([at(frond, x, y, 0), k % 2 ? 0x3f7a3a : 0x4c8a40]);
   }
-  parts.push([at(new THREE.SphereGeometry(0.35, 6, 4), x, y - 0.1, 0), 0x6a5030]);
+  parts.push([at(new THREE.SphereGeometry(0.35, 5, 3), x, y - 0.1, 0), 0x6a5030]);
   return colored(parts);
 }
 
@@ -143,6 +148,7 @@ function instanced(geometry, material, items, place, opts = {}) {
     mesh.castShadow = !!opts.castShadow;
     mesh.receiveShadow = !!opts.receiveShadow;
     mesh.matrixAutoUpdate = false;
+    mesh.userData.cull = opts.cull || 0.6;
     group.add(mesh);
   }
   return group;
@@ -221,7 +227,8 @@ export function buildProps(plan, quality) {
       return { color: true };
     }, { castShadow: shadow }));
   }
-  group.add(instanced(palmGeometry(), lit, props.palms, (it, p, e, s, col) => {
+  const palmMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  group.add(instanced(palmGeometry(), palmMat, props.palms, (it, p, e, s, col) => {
     p.set(it.x, CURB_H, it.z);
     e.set(0, rng.float(0, Math.PI * 2), 0);
     s.setScalar(it.s);

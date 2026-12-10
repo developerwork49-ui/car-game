@@ -1,20 +1,23 @@
 {
-  "name": "car-game",
-  "version": "1.0.0",
-  "description": "",
+  "name": "solace-bay",
+  "version": "0.9.0",
+  "description": "Solace Bay - an original open-world mobile driving game (Three.js + Android WebView shell)",
   "type": "module",
   "main": "src/main.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/build-web.mjs",
+    "dev": "node scripts/build-web.mjs --serve",
+    "apk": "bash scripts/build-apk.sh",
+    "shots": "node scripts/shot.mjs build/shots"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "license": "UNLICENSED",
   "dependencies": {
     "three": "^0.160.1"
   },
   "devDependencies": {
     "esbuild": "^0.24.2",
     "playwright-core": "^1.49.1"
-  }
+  },
+  "private": true
 }

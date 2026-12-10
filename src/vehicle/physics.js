@@ -115,9 +115,9 @@ export class VehiclePhysics {
     let throttle = clamp(input.throttle, 0, 1);
     let brake = clamp(input.brake, 0, 1);
     if (this.gear > 0) {
-      if (brake > 0.1 && throttle < 0.1 && Math.abs(vxB) < 0.6) {
+      if (this.engineOn && brake > 0.1 && throttle < 0.1 && Math.abs(vxB) < 0.6) {
         this.reverseTimer += dt;
-        if (this.reverseTimer > 0.25) {
+        if (this.reverseTimer > 0.5) {
           this.gear = -1;
           this.reverseTimer = 0;
         }

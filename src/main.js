@@ -7,6 +7,7 @@ import { Perf } from './core/perf.js';
 import { clamp, RNG } from './core/rng.js';
 import { World } from './world/world.js';
 import { EnvMapper } from './world/envmap.js';
+import { DistanceCuller } from './world/culler.js';
 import { districtAt, nearestEdge, DISTRICTS, SHORE_Z } from './world/layout.js';
 import { SURF_NAMES } from './world/ground.js';
 import { PlayerCar } from './vehicle/playerCar.js';
@@ -152,6 +153,8 @@ class Game {
       await nextFrame();
       steps[i][1]();
     }
+    this.scene.updateMatrixWorld(true);
+    this.culler = new DistanceCuller(this.scene, this.quality.drawDistance);
     this.renderer.compile(this.scene, this.camera);
     onProgress('Ready', 1);
     this.hud.show(false);
@@ -176,14 +179,15 @@ class Game {
     const byType = new Map();
     for (const c of list) {
       const t = types[c.type % types.length];
-      if (!byType.has(t)) byType.set(t, []);
-      byType.get(t).push(c);
+      const key = `${t}:${Math.floor(c.x / 200)},${Math.floor(c.z / 200)}`;
+      if (!byType.has(key)) byType.set(key, { t, cars: [] });
+      byType.get(key).cars.push(c);
     }
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     const col = new THREE.Color();
-    for (const [t, cars] of byType) {
+    for (const { t, cars } of byType.values()) {
       const mesh = new THREE.InstancedMesh(this.traffic.meshes[t].geometry, this.traffic.material, cars.length);
       cars.forEach((c, i) => {
         q.setFromAxisAngle(up, c.yaw);
@@ -193,6 +197,7 @@ class Game {
       });
       mesh.computeBoundingSphere();
       mesh.castShadow = this.quality.shadows;
+      mesh.userData.cull = 0.5;
       this.scene.add(mesh);
     }
   }
@@ -592,6 +597,7 @@ class Game {
       this.effects.update(dt);
     }
     this.env.update(dt, this.clock, this.player.position);
+    this.culler.update(dt, this.camera.position);
     this.envMapper.refresh();
     for (const m of this.offerMarkers) m.update(this.clock, 50);
     const tm = this.targetMarker.group.position;
@@ -631,7 +637,7 @@ class Game {
     const player = this.player;
     const p = player.physics;
     const driving = this.state === 'drive';
-    const input = driving ? this.input.state : { throttle: 0, brake: 1, steer: 0, handbrake: false };
+    const input = driving ? this.input.state : { throttle: 0, brake: 0, steer: 0, handbrake: true };
     // ---- physics ----
     const camFwd = { x: -Math.sin(this.rig.yaw), z: -Math.cos(this.rig.yaw) };
     player.update(dt, input, {

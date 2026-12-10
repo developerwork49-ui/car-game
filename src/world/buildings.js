@@ -13,24 +13,31 @@ export function createFacadeMaterial() {
     shader.uniforms.uNight = shared.uNight;
     shader.uniforms.uSkyColor = shared.uSkyColor;
     shader.uniforms.uHorizon = shared.uHorizon;
+    shader.uniforms.uSunDir = shared.uSunDir;
+    shader.uniforms.uSunColor = shared.uSunColor;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec4 aFacade;
 varying vec4 vFacade;
 varying vec2 vFUv;
-varying vec3 vWNormal;`)
+varying vec3 vWNormal;
+varying vec3 vWPos;`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
 vFacade = aFacade;
 vFUv = uv;
-vWNormal = normalize(mat3(modelMatrix) * normal);`);
+vWNormal = normalize(mat3(modelMatrix) * normal);
+vWPos = (modelMatrix * vec4(position, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uNight;
 uniform vec3 uSkyColor;
 uniform vec3 uHorizon;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
 varying vec4 vFacade;
 varying vec2 vFUv;
 varying vec3 vWNormal;
+varying vec3 vWPos;
 float fhash(vec2 p) { return fract(sin(dot(p, vec2(41.37, 289.13))) * 15731.743); }
 float boxMask(vec2 f, vec2 lo, vec2 hi) { return step(lo.x, f.x) * step(f.x, hi.x) * step(lo.y, f.y) * step(f.y, hi.y); }
 `)
@@ -64,7 +71,9 @@ float boxMask(vec2 f, vec2 lo, vec2 hi) { return step(lo.x, f.x) * step(f.x, hi.
       win = 0.0;
     }
     // Fade window detail when cells get smaller than a couple of pixels.
-    float aa = clamp(1.6 - max(fwidth(cell.x), fwidth(cell.y)) * 3.0, 0.0, 1.0);
+    // (distance-based rather than fwidth-based: derivatives flicker per 2x2 quad)
+    float camDist = length(cameraPosition - vWPos);
+    float aa = 1.0 - smoothstep(bay * 55.0, bay * 120.0, camDist);
     float avgWin = style < 0.5 ? 0.8 : style < 1.5 ? 0.5 : 0.2;
     win = mix(avgWin * 0.85, win, aa);
   }
@@ -73,12 +82,25 @@ float boxMask(vec2 f, vec2 lo, vec2 hi) { return step(lo.x, f.x) * step(f.x, hi.
     diffuseColor.rgb *= 0.82 + 0.18 * step(0.5, fract(vFUv.x / 0.3));
   }
   float rnd = fhash(id + seed * 97.0);
-  vec3 glass = mix(vec3(0.05, 0.07, 0.10), mix(uHorizon, uSkyColor, 0.5), 0.28 + 0.25 * rnd);
-  if (style < 0.5) glass = mix(glass, diffuseColor.rgb * 0.6 + glass * 0.6, 0.5);
   float isWin = max(win, shop);
+  // Glass: dark base, per-window blinds variation, plus a view-dependent sky
+  // reflection (Fresnel) and sun glint - this is what sells the towers.
+  vec3 V = normalize(cameraPosition - vWPos);
+  vec3 N = normalize(vWNormal);
+  vec3 R = reflect(-V, N);
+  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.0);
+  vec3 skyRefl = mix(uHorizon, uSkyColor, clamp(R.y * 1.6, 0.0, 1.0));
+  float glint = pow(max(dot(R, normalize(uSunDir)), 0.0), 48.0);
+  vec3 glass = vec3(0.045, 0.06, 0.08) + diffuseColor.rgb * (style < 0.5 ? 0.25 : 0.05);
+  glass *= 0.75 + 0.5 * rnd;
+  float blinds = step(0.82, fract(rnd * 13.7));
+  glass = mix(glass, vec3(0.55, 0.52, 0.46), blinds * 0.6);
+  // Spandrel band / floor slab: slightly darker strip at the bottom of each floor.
+  if (wall && style < 2.5) diffuseColor.rgb *= 1.0 - 0.18 * (1.0 - step(0.1, f.y));
   diffuseColor.rgb = mix(diffuseColor.rgb, glass, isWin);
-  // Daylight sky reflection on glass (cheap fake specular).
-  totalEmissiveRadiance += isWin * mix(uHorizon, uSkyColor, 0.6) * 0.12 * (1.0 - uNight);
+  float day = 1.0 - uNight;
+  float reflAmt = (style < 0.5 ? 0.55 : 0.35) * (0.25 + 0.75 * fres);
+  totalEmissiveRadiance += isWin * (1.0 - blinds * 0.7) * (skyRefl * reflAmt * (0.35 + 0.65 * day) + uSunColor * glint * 1.4 * day);
   // Night: a random subset of windows lit in warm/cool tones; shops mostly lit.
   float litChance = 0.18 + 0.4 * uNight;
   float lit = step(1.0 - litChance, fract(rnd * 7.31 + seed));
@@ -89,7 +111,7 @@ float boxMask(vec2 f, vec2 lo, vec2 hi) { return step(lo.x, f.x) * step(f.x, hi.
   if (wall) diffuseColor.rgb *= 0.72 + 0.28 * smoothstep(0.0, 5.0, vFUv.y);
 }`);
   };
-  mat.customProgramCacheKey = () => 'facade-v1';
+  mat.customProgramCacheKey = () => 'facade-v3';
   return mat;
 }
 
@@ -152,6 +174,7 @@ export function buildBuildings(plan, quality) {
     mesh.castShadow = quality.shadows;
     mesh.receiveShadow = quality.shadows;
     mesh.matrixAutoUpdate = false;
+    mesh.userData.cull = 1.35;
     group.add(mesh);
   }
   return group;

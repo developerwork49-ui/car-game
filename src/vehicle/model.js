@@ -21,7 +21,7 @@ const BODIES = {
 };
 BODIES.taxi = BODIES.sedan;
 
-function lowerShape(b, L, H, wheelZs, R) {
+function lowerShape(b, L, H, wheelZs, R, lod = 0) {
   // Points along the silhouette, front-to-rear top then rear-to-front bottom with wheel arches.
   const P = (f, h) => new THREE.Vector2(f * L, h * H);
   const s = new THREE.Shape();
@@ -41,7 +41,13 @@ function lowerShape(b, L, H, wheelZs, R) {
   const zs = [...wheelZs].sort((p, q) => p - q);
   for (const wz of zs) {
     s.lineTo(wz - arch, bottom);
-    s.absarc(wz, R, arch, Math.PI, 0, true);
+    if (lod) {
+      // Low-detail arch: three straight segments.
+      s.lineTo(wz - arch, R);
+      s.lineTo(wz - arch * 0.55, R + arch * 0.85);
+      s.lineTo(wz + arch * 0.55, R + arch * 0.85);
+      s.lineTo(wz + arch, R);
+    } else s.absarc(wz, R, arch, Math.PI, 0, true);
     // absarc ends at (wz+arch, R); drop back to the sill.
     s.lineTo(wz + arch, bottom);
   }
@@ -60,13 +66,13 @@ function polyShape(points) {
 
 // Extrude a side profile (in f/y) across the car's width and orient it so
 // profile +f maps to -z (forward).
-function extrudeProfile(shape, width, bevel = 0.06, curveSegments = 8) {
+function extrudeProfile(shape, width, bevel = 0.06, curveSegments = 8, bevelSegments = 2) {
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: Math.max(0.01, width - bevel * 2),
     bevelEnabled: bevel > 0,
     bevelThickness: bevel,
     bevelSize: bevel,
-    bevelSegments: 2,
+    bevelSegments,
     curveSegments,
   });
   geo.translate(0, 0, -(width - bevel * 2) / 2);
@@ -118,7 +124,8 @@ export function buildCarParts(bodyName, dims, opts = {}) {
   const tail = [];
 
   // Lower body.
-  const lower = extrudeProfile(lowerShape(b, L, H, [rearF, frontF], R), W, 0.08, 10);
+  const lod = opts.lod || 0;
+  const lower = extrudeProfile(lowerShape(b, L, H, [rearF, frontF], R, lod), W, lod ? 0.06 : 0.08, lod ? 3 : 10, lod ? 1 : 2);
   paint.push(lower);
 
   // Greenhouse (glass) - narrower for tumblehome.
@@ -131,7 +138,7 @@ export function buildCarParts(bodyName, dims, opts = {}) {
     [b.roofR * L, roofY - 0.03],
     [b.rwR * L, b.bed ? beltY - 0.02 : Math.max(beltY, b.deckH * H) - 0.02],
   ]);
-  glass.push(extrudeProfile(gh, gW, 0.04, 1));
+  glass.push(extrudeProfile(gh, gW, lod ? 0 : 0.04, 1, 1));
   // Roof cap in body colour.
   const capInset = 0.06;
   const roofCap = polyShape([
@@ -140,7 +147,7 @@ export function buildCarParts(bodyName, dims, opts = {}) {
     [b.roofR * L + 0.02, roofY + 0.015],
     [b.roofR * L - capInset, roofY - 0.06],
   ]);
-  paint.push(extrudeProfile(roofCap, gW + 0.02, 0.03, 1));
+  paint.push(extrudeProfile(roofCap, gW + 0.02, lod ? 0 : 0.03, 1, 1));
   // Pillars (A, B, C) both sides.
   const px = gW / 2 + 0.005;
   const aBase = [b.wsF * L, beltY];
@@ -228,10 +235,10 @@ function clean(g) {
   return geo;
 }
 
-export function wheelGeometry(R, width, detailed = true) {
-  const tire = new THREE.CylinderGeometry(R, R, width, detailed ? 18 : 10, 1);
+export function wheelGeometry(R, width, detailed = true, seg = 10) {
+  const tire = new THREE.CylinderGeometry(R, R, width, detailed ? 18 : seg, 1);
   tire.rotateZ(Math.PI / 2);
-  const rim = new THREE.CylinderGeometry(R * 0.64, R * 0.64, width + 0.015, detailed ? 14 : 8, 1);
+  const rim = new THREE.CylinderGeometry(R * 0.64, R * 0.64, width + 0.015, detailed ? 14 : 6, 1, !detailed);
   rim.rotateZ(Math.PI / 2);
   const parts = { tire: clean(tire), rim: clean(rim) };
   if (detailed) {
@@ -327,7 +334,7 @@ export function blobMaterial() {
  * instance), glass dark, tyres black, lights coloured. Wheels baked in.
  */
 export function buildTrafficGeometry(body, dims) {
-  const parts = buildCarParts(body, dims, { zOffset: 0 });
+  const parts = buildCarParts(body, dims, { zOffset: 0, lod: 1 });
   const col = (g, hex) => {
     const c = new THREE.Color(hex);
     const n = g.attributes.position.count;
@@ -343,7 +350,7 @@ export function buildTrafficGeometry(body, dims) {
   const list = [col(parts.paint, 0xffffff), col(parts.glass, 0x10161e), col(parts.trim, 0x1a1c20)];
   if (parts.chrome) list.push(col(parts.chrome, 0x9a9a9a));
   list.push(col(parts.headlight, 0xf0eee0), col(parts.taillight, 0x8a1010));
-  const wg = wheelGeometry(dims.wheelR, 0.22, false);
+  const wg = wheelGeometry(dims.wheelR, 0.22, false, 8);
   for (const w of parts.wheels) {
     list.push(col(wg.tire.clone().translate(w.x, w.y, w.z), 0x141414));
     list.push(col(wg.rim.clone().translate(w.x, w.y, w.z), 0x8a8d92));

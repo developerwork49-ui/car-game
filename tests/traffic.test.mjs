@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildLayout } from '../src/world/layout.js';
+import { buildLaneGraph, signalState, CYCLE } from '../src/traffic/lanes.js';
+import { findRoute, routeLength } from '../src/gameplay/route.js';
+import { buildCityPlan } from '../src/world/cityPlan.js';
+import { Jobs } from '../src/gameplay/jobs.js';
+import { RNG } from '../src/core/rng.js';
+
+const layout = buildLayout();
+const graph = buildLaneGraph(layout);
+
+test('every lane has an exit', () => {
+  for (const l of graph.lanes) assert.ok(l.next.length > 0, `lane ${l.id} dead-ends`);
+});
+
+test('connectors join lane end to next lane start', () => {
+  for (const c of graph.connectors) {
+    const a = graph.lanes[c.from].path.pts[1];
+    const b = graph.lanes[c.to].path.pts[0];
+    const p0 = c.path.pts[0];
+    const p1 = c.path.pts[c.path.pts.length - 1];
+    assert.ok(Math.hypot(a.x - p0.x, a.z - p0.z) < 1e-6);
+    assert.ok(Math.hypot(b.x - p1.x, b.z - p1.z) < 1e-6);
+  }
+});
+
+test('lanes drive on the right', () => {
+  for (const l of graph.lanes) {
+    const e = layout.edges[l.edge];
+    const a = layout.nodes[e.a];
+    const p = l.path.pts[0];
+    const off = (p.x - a.x) * -l.dz + (p.z - a.z) * l.dx; // signed offset to the right of travel
+    assert.ok(off > 0, `lane ${l.id} is left of centre`);
+  }
+});
+
+test('signals never show green on both axes', () => {
+  const n = layout.nodes.find((x) => x.signal);
+  for (let t = 0; t < CYCLE * 2; t += 0.25) {
+    assert.ok(!(signalState(n, 'x', t) === 'green' && signalState(n, 'z', t) === 'green'));
+  }
+});
+
+test('GPS route connects start and goal along roads', () => {
+  const r = findRoute(layout, 210, 294, -600, -500);
+  assert.ok(r.length > 3);
+  const straight = Math.hypot(210 + 600, 294 + 500);
+  const len = routeLength(r);
+  assert.ok(len >= straight * 0.99 && len < straight * 1.8);
+});
+
+test('job offers generate with valid targets', () => {
+  const plan = buildCityPlan(layout, 20261211);
+  const jobs = new Jobs(layout, graph, plan, new RNG(5));
+  jobs.refreshOffers(210, 294);
+  const kinds = jobs.offers.map((o) => o.kind).sort();
+  assert.deepEqual(kinds, ['delivery', 'parking', 'sprint', 'taxi']);
+  for (const o of jobs.offers) assert.ok(o.pay > 0 && Number.isFinite(o.start.x));
+  const sprint = jobs.offers.find((o) => o.kind === 'sprint');
+  assert.ok(sprint.gates.length >= 4 && sprint.gold < sprint.silver);
+});
+
+test('taxi job completes when the car stops at pickup then destination', () => {
+  const plan = buildCityPlan(layout, 20261211);
+  const jobs = new Jobs(layout, graph, plan, new RNG(9));
+  jobs.refreshOffers(0, 0);
+  const offer = jobs.offers.find((o) => o.kind === 'taxi');
+  let result = null;
+  jobs.on((e) => { if (e.type === 'finish') result = e.result; });
+  const car = { x: offer.start.x, z: offer.start.z, speed: 0, ax: 0, ay: 0 };
+  jobs.start(offer, car);
+  jobs.update(0.1, car, { impact: 0, curb: 0 });
+  assert.equal(jobs.active.phase, 1);
+  Object.assign(car, { x: offer.dest.x, z: offer.dest.z });
+  jobs.update(0.1, car, { impact: 0, curb: 0 });
+  assert.ok(result && result.success && result.pay >= offer.pay);
+});
