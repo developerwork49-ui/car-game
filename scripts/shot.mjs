@@ -40,7 +40,7 @@ for (const step of scenario) {
   }
   if (step.wait) await page.waitForTimeout(step.wait);
   if (step.shot) {
-    await page.screenshot({ path: join(outDir, `${step.shot}.png`) });
+    await page.screenshot({ path: join(outDir, `${step.shot}.png`), timeout: 90000 });
     console.log('shot', step.shot);
   }
 }

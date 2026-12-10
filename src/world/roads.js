@@ -61,7 +61,7 @@ function grassTexture() {
   });
 }
 
-export function buildRoads(layout, quality) {
+export function buildRoads(layout, quality, plan) {
   const group = new THREE.Group();
   const asphalt = new GeoBuilder({ color: true });
   const marks = new GeoBuilder({ uv: false });
@@ -149,6 +149,20 @@ export function buildRoads(layout, quality) {
     }
   }
 
+  // ---- parking bay lines ----
+  if (plan) {
+    for (const bay of plan.bays) {
+      const hw = bay.w / 2;
+      const hd = bay.d / 2;
+      const y = CURB_H + MARK_Y;
+      marks.rectXZ(bay.x - hw - 0.06, bay.z - hd, bay.x - hw + 0.06, bay.z + hd, y, WHITE);
+      marks.rectXZ(bay.x + hw - 0.06, bay.z - hd, bay.x + hw + 0.06, bay.z + hd, y, WHITE);
+      // Back line on the side away from the aisle.
+      const back = bay.yaw === 0 ? bay.z - hd : bay.z + hd;
+      marks.rectXZ(bay.x - hw, back - 0.06, bay.x + hw, back + 0.06, y, WHITE);
+    }
+  }
+
   // ---- sidewalks, curbs and block grounds ----
   const curbFaces = (x0, z0, x1, z1, c) => {
     const y = CURB_H;
@@ -165,7 +179,12 @@ export function buildRoads(layout, quality) {
     const oz0 = b.z0 - SIDEWALK;
     const oz1 = b.z1 + SIDEWALK;
     curbFaces(ox0, oz0, ox1, oz1, CURB);
-    const isLawn = b.kind === 'park' || b.district === 'hillcrest' || b.district === 'eastside';
+    const isLawn = b.kind !== 'parking' && (b.kind === 'park' || b.district === 'hillcrest' || b.district === 'eastside');
+    if (b.kind === 'parking') {
+      pave.rectXZ(ox0, oz0, ox1, oz1, CURB_H, SW, 1 / 2);
+      asphalt.rectXZ(b.x0, b.z0, b.x1, b.z1, CURB_H + 0.005, [0.9, 0.9, 0.92], 1 / 7);
+      continue;
+    }
     if (isLawn) {
       // Sidewalk ring as four strips; lawn inside.
       pave.rectXZ(ox0, oz0, ox1, b.z0, CURB_H, SW, 1 / 2);

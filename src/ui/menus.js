@@ -1,0 +1,366 @@
+// Full-screen menus: title, pause, jobs, map, garage, settings, results.
+import { CARS, ratings } from '../vehicle/specs.js';
+import { JOB_TYPES } from '../gameplay/jobs.js';
+import { POSTCARDS } from '../gameplay/discovery.js';
+import { QUALITY } from '../config.js';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export class Menus {
+  constructor(root, game) {
+    this.game = game;
+    this.root = root;
+    this.el = document.createElement('div');
+    this.el.id = 'screens';
+    root.appendChild(this.el);
+    this.current = null;
+  }
+
+  click() {
+    this.game.audio.ui('click');
+  }
+
+  close() {
+    this.el.innerHTML = '';
+    this.current = null;
+  }
+
+  mount(name, html, cls = '') {
+    this.current = name;
+    this.el.innerHTML = `<div class="screen ${cls}">${html}</div>`;
+    return this.el.firstElementChild;
+  }
+
+  on(scr, sel, fn) {
+    for (const el of scr.querySelectorAll(sel)) {
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        this.click();
+        fn(el, e);
+      });
+    }
+  }
+
+  // ---------------- title ----------------
+  title() {
+    const g = this.game;
+    const hasSave = g.save.stats.distance > 50;
+    const scr = this.mount('title', `
+      <div class="logo">SOLACE<span>BAY</span></div>
+      <div class="tag">An open-road city at golden hour</div>
+      <div class="title-row">
+        <button class="btn primary" data-a="drive">${hasSave ? 'Continue driving' : 'Start driving'}</button>
+        <button class="btn" data-a="garage">Garage</button>
+        <button class="btn" data-a="settings">Settings</button>
+      </div>
+      <div class="tap-hint">${g.isTouch ? 'Wheel to steer • pedals to drive' : 'WASD / arrows to drive • Space handbrake • C camera • H horn • R radio • M map • Esc pause'}</div>`, 'title-screen');
+    this.on(scr, '[data-a=drive]', () => g.beginDrive());
+    this.on(scr, '[data-a=garage]', () => g.openGarage('title'));
+    this.on(scr, '[data-a=settings]', () => this.settings('title'));
+  }
+
+  // ---------------- pause ----------------
+  pause() {
+    const g = this.game;
+    const st = g.save.stats;
+    const scr = this.mount('pause', `
+      <div class="panel glass">
+        <div class="kicker">Paused</div>
+        <h2>Solace Bay</h2>
+        <div class="pause-grid">
+          <button class="btn primary" data-a="resume">Resume</button>
+          <button class="btn" data-a="jobs">Job board</button>
+          <button class="btn" data-a="map">City map</button>
+          <button class="btn" data-a="garage">Garage</button>
+          <button class="btn" data-a="settings">Settings</button>
+          <button class="btn" data-a="reset">Recover car</button>
+        </div>
+        <div class="pause-stats">
+          <div class="stat"><b>${(st.distance / 1000).toFixed(1)} km</b><span>Driven</span></div>
+          <div class="stat"><b>${st.jobs}</b><span>Jobs done</span></div>
+          <div class="stat"><b>${g.discovery.count}/${POSTCARDS.length}</b><span>Postcards</span></div>
+          <div class="stat"><b>${Math.round(st.topSpeed * 3.6)} km/h</b><span>Top speed</span></div>
+          <div class="stat"><b>${g.save.owned.length}/${CARS.length}</b><span>Cars owned</span></div>
+          <div class="stat"><b>${Math.round(st.bestDrift)}</b><span>Best drift</span></div>
+        </div>
+        <div style="margin-top:14px;text-align:right"><button class="btn small" data-a="title">Save &amp; exit to title</button></div>
+      </div>`);
+    this.on(scr, '[data-a=resume]', () => g.resume());
+    this.on(scr, '[data-a=jobs]', () => this.jobs());
+    this.on(scr, '[data-a=map]', () => this.map());
+    this.on(scr, '[data-a=garage]', () => g.openGarage('pause'));
+    this.on(scr, '[data-a=settings]', () => this.settings('pause'));
+    this.on(scr, '[data-a=reset]', () => {
+      g.recoverCar();
+      g.resume();
+    });
+    this.on(scr, '[data-a=title]', () => g.toTitle());
+  }
+
+  // ---------------- jobs ----------------
+  jobs() {
+    const g = this.game;
+    const active = g.jobs.active;
+    const offers = g.jobs.offers;
+    const cards = offers.map((o, i) => {
+      const t = JOB_TYPES[o.kind];
+      const d = Math.hypot(o.start.x - g.player.physics.x, o.start.z - g.player.physics.z);
+      return `<div class="job-card">
+        <div class="type" style="color:${t.color}">${t.label}</div>
+        <div class="tt">${esc(o.title)}</div>
+        <div class="dd">${esc(o.desc)}<br><span style="opacity:.7">${Math.round(d)} m away</span></div>
+        <div class="pp">$${o.pay.toLocaleString('en-US')}${o.kind === 'sprint' ? '+' : '+ tips'}</div>
+        <button class="btn small primary" data-i="${i}">Set GPS</button>
+      </div>`;
+    }).join('');
+    const scr = this.mount('jobs', `
+      <div class="panel glass">
+        <div class="kicker">Work around the bay</div>
+        <h2>Job board</h2>
+        ${active ? `<div class="job-card" style="margin-bottom:12px"><div class="type">Active</div><div class="tt">${esc(active.label)}</div><button class="btn small" data-a="cancel">Abandon job</button></div>` : ''}
+        <div class="jobs">${cards || '<div class="dd">No offers right now. Drive around and check back.</div>'}</div>
+        <div style="margin-top:14px;display:flex;gap:10px;justify-content:space-between">
+          <button class="btn small" data-a="refresh">New offers</button>
+          <button class="btn small" data-a="back">Back</button>
+        </div>
+      </div>`);
+    this.on(scr, '[data-i]', (el) => {
+      g.setWaypointToOffer(offers[Number(el.dataset.i)]);
+      g.resume();
+    });
+    this.on(scr, '[data-a=cancel]', () => {
+      g.jobs.cancel();
+      this.jobs();
+    });
+    this.on(scr, '[data-a=refresh]', () => {
+      g.jobs.refreshOffers(g.player.physics.x, g.player.physics.z);
+      this.jobs();
+    });
+    this.on(scr, '[data-a=back]', () => this.pause());
+  }
+
+  // ---------------- map ----------------
+  map() {
+    const g = this.game;
+    const scr = this.mount('map', `
+      <div class="map-wrap">
+        <canvas id="bigmap"></canvas>
+        <div class="map-hint glass">Tap to set a GPS waypoint • drag to pan • pinch / wheel to zoom</div>
+        <div class="map-legend glass">
+          ${Object.values(JOB_TYPES).map((t) => `<span><b style="color:${t.color}">●</b> ${t.label}</span>`).join('')}
+          <span><b style="color:#ff9ad0">●</b> Postcard</span><span><b style="color:#ffb454">▲</b> You</span>
+        </div>
+        <button class="btn small map-close" data-a="back">Back</button>
+      </div>`);
+    const cv = scr.querySelector('#bigmap');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resize = () => {
+      const r = cv.getBoundingClientRect();
+      cv.width = r.width * dpr;
+      cv.height = r.height * dpr;
+    };
+    resize();
+    const W = () => cv.width;
+    const H = () => cv.height;
+    const view = g.mapRenderer.fitView(W(), H());
+    const p = g.player.physics;
+    const draw = () => g.mapRenderer.drawFull(cv.getContext('2d'), W(), H(), view, p.x, p.z, p.yaw, g.mapState());
+    draw();
+    // Pan / pinch / tap.
+    const pts = new Map();
+    let moved = 0;
+    let pinch0 = 0;
+    let zoom0 = 1;
+    cv.addEventListener('pointerdown', (e) => {
+      cv.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      moved = 0;
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        pinch0 = Math.hypot(a.x - b.x, a.y - b.y);
+        zoom0 = view.zoom;
+      }
+    });
+    cv.addEventListener('pointermove', (e) => {
+      const prev = pts.get(e.pointerId);
+      if (!prev) return;
+      const cur = { x: e.clientX, y: e.clientY };
+      if (pts.size === 1) {
+        view.cx -= ((cur.x - prev.x) * dpr) / view.zoom;
+        view.cz -= ((cur.y - prev.y) * dpr) / view.zoom;
+        moved += Math.abs(cur.x - prev.x) + Math.abs(cur.y - prev.y);
+      }
+      pts.set(e.pointerId, cur);
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        view.zoom = Math.min(view.max, Math.max(view.min, zoom0 * (d / pinch0)));
+        moved += 10;
+      }
+      draw();
+    });
+    cv.addEventListener('pointerup', (e) => {
+      const had = pts.size;
+      pts.delete(e.pointerId);
+      if (had === 1 && moved < 8) {
+        const r = cv.getBoundingClientRect();
+        const w = g.mapRenderer.screenToWorld((e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr, W(), H(), view);
+        // Tapping near a job offer selects it.
+        const offer = g.jobs.offers.find((o) => Math.hypot(o.start.x - w.x, o.start.z - w.z) < 40 / view.zoom * 1.5);
+        if (offer) g.setWaypointToOffer(offer);
+        else g.setWaypoint(w.x, w.z);
+        this.click();
+        draw();
+      }
+    });
+    cv.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      view.zoom = Math.min(view.max, Math.max(view.min, view.zoom * (e.deltaY < 0 ? 1.15 : 0.87)));
+      draw();
+    }, { passive: false });
+    this.on(scr, '[data-a=back]', () => (g.state === 'paused' ? this.pause() : g.resume()));
+  }
+
+  // ---------------- garage ----------------
+  garage(index, from) {
+    const g = this.game;
+    const spec = CARS[index];
+    const owned = g.save.owned.includes(spec.id);
+    const r = ratings(spec);
+    const colorIdx = g.garageColor ?? (g.save.colors[spec.id] || 0);
+    const canBuy = g.save.cash >= spec.price;
+    const bar = (label, v) => `<div class="bar"><span>${label}</span><div class="t"><i style="width:${Math.round(v * 100)}%"></i></div></div>`;
+    const scr = this.mount('garage', `
+      <div class="info glass">
+        <div class="kicker">${esc(spec.maker)} • ${esc(spec.class)} • ${spec.drive}</div>
+        <div class="name">${esc(spec.name)}</div>
+        <div class="blurb">${esc(spec.blurb)}</div>
+        <div class="bars">${bar('Speed', r.speed)}${bar('Accel', r.accel)}${bar('Handling', r.handling)}${bar('Braking', r.braking)}</div>
+        <div class="kicker">Top speed ~${r.topSpeedKmh} km/h • ${spec.electric ? 'Electric' : `${spec.sound.cyl}-cyl, ${spec.torque} Nm`}</div>
+        <div class="swatches">${spec.colors.map((c, i) => `<div class="swatch ${i === colorIdx ? 'sel' : ''}" data-c="${i}" style="background:#${c.toString(16).padStart(6, '0')}"></div>`).join('')}</div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          ${owned
+            ? `<button class="btn primary" data-a="select">${g.save.car === spec.id && g.garageColor === undefined ? 'Selected' : 'Drive this'}</button>`
+            : `<span class="price ${canBuy ? '' : 'locked'}">$${spec.price.toLocaleString('en-US')}</span><button class="btn primary" data-a="buy" ${canBuy ? '' : 'disabled'}>Buy</button>`}
+          <span class="kicker">Cash $${g.save.cash.toLocaleString('en-US')}</span>
+        </div>
+      </div>
+      <div class="garage-nav">
+        <button class="btn" data-a="prev">&#9664;</button>
+        <span class="kicker">${index + 1} / ${CARS.length}</span>
+        <button class="btn" data-a="next">&#9654;</button>
+        <button class="btn" data-a="back">Done</button>
+      </div>`, 'garage clear');
+    g.previewCar(spec, spec.colors[colorIdx]);
+    this.on(scr, '[data-a=prev]', () => { g.garageColor = undefined; this.garage((index + CARS.length - 1) % CARS.length, from); });
+    this.on(scr, '[data-a=next]', () => { g.garageColor = undefined; this.garage((index + 1) % CARS.length, from); });
+    this.on(scr, '[data-c]', (el) => {
+      g.garageColor = Number(el.dataset.c);
+      this.garage(index, from);
+    });
+    this.on(scr, '[data-a=buy]', () => {
+      if (g.buyCar(spec)) {
+        g.audio.ui('cash');
+        this.garage(index, from);
+      }
+    });
+    this.on(scr, '[data-a=select]', () => {
+      g.selectCar(spec, colorIdx);
+      g.garageColor = undefined;
+      this.garage(index, from);
+    });
+    this.on(scr, '[data-a=back]', () => {
+      g.garageColor = undefined;
+      g.closeGarage(from);
+    });
+  }
+
+  // ---------------- settings ----------------
+  settings(from) {
+    const g = this.game;
+    const s = g.save.settings;
+    const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="btn ${String(s[key]) === String(v) ? 'sel' : ''}" data-k="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
+    const scr = this.mount('settings', `
+      <div class="panel glass">
+        <div class="kicker">Settings</div>
+        <h2>Make it yours</h2>
+        <div class="set-row"><span>Graphics <small class="kicker">(now: ${QUALITY[g.qualityName].label})</small></span>${seg('quality', [['null', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div>
+        <div class="set-row"><span>Steering</span>${seg('steering', [['wheel', 'Wheel'], ['buttons', 'Buttons'], ['tilt', 'Tilt']])}</div>
+        <div class="set-row"><span>Steering sensitivity</span><input type="range" min="0.5" max="1.5" step="0.05" value="${s.sensitivity}" data-r="sensitivity"></div>
+        <div class="set-row"><span>Music</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-r="music"></div>
+        <div class="set-row"><span>Sound effects</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-r="sfx"></div>
+        <div class="set-row"><span>Speed units</span>${seg('units', [['kmh', 'km/h'], ['mph', 'mph']])}</div>
+        <div class="set-row"><span>Time of day</span>${seg('timeFlow', [['true', 'Flowing'], ['false', 'Frozen']])}</div>
+        <div class="set-row"><span>Jump to</span><div class="seg"><button class="btn" data-h="7">Dawn</button><button class="btn" data-h="13">Noon</button><button class="btn" data-h="17.6">Golden hour</button><button class="btn" data-h="21.5">Night</button></div></div>
+        <div class="set-row"><span>Show FPS</span>${seg('showFps', [['true', 'On'], ['false', 'Off']])}</div>
+        <div class="set-row"><span>Progress</span><button class="btn small" data-a="wipe">Reset all progress</button></div>
+        <div style="margin-top:14px;text-align:right"><button class="btn primary" data-a="back">Done</button></div>
+      </div>`);
+    this.on(scr, '[data-k]', (el) => {
+      const k = el.dataset.k;
+      let v = el.dataset.v;
+      if (v === 'null') v = null;
+      else if (v === 'true') v = true;
+      else if (v === 'false') v = false;
+      g.applySetting(k, v);
+      this.settings(from);
+    });
+    for (const r of scr.querySelectorAll('[data-r]')) {
+      r.addEventListener('input', () => g.applySetting(r.dataset.r, Number(r.value)));
+    }
+    this.on(scr, '[data-h]', (el) => {
+      g.hour = Number(el.dataset.h);
+    });
+    this.on(scr, '[data-a=wipe]', (el) => {
+      if (el.dataset.confirm) {
+        g.wipeProgress();
+      } else {
+        el.dataset.confirm = '1';
+        el.textContent = 'Tap again to confirm';
+      }
+    });
+    this.on(scr, '[data-a=back]', () => (from === 'title' ? this.title() : this.pause()));
+  }
+
+  // ---------------- results ----------------
+  result(r) {
+    const g = this.game;
+    const medal = r.medal ? `<div class="medal ${r.medal}">${r.medal} medal</div>` : '';
+    const extra = [];
+    if (r.tip !== undefined) extra.push(`Tip $${r.tip} • Comfort ${r.comfort}%`);
+    if (r.bonus !== undefined) extra.push(`Time bonus $${r.bonus} • Cargo ${r.cargo}%`);
+    const scr = this.mount('result', `
+      <div class="result glass">
+        <div class="kicker">${JOB_TYPES[r.job.kind].label}</div>
+        <div class="big">${r.success ? 'Job complete' : 'Job failed'}</div>
+        ${medal}
+        <div class="kicker" style="margin-top:6px">${esc(r.text)}</div>
+        ${r.success ? `<div class="pay">+$${r.pay.toLocaleString('en-US')}</div>` : ''}
+        <div class="kicker">${extra.join('<br>')}</div>
+        <div style="margin-top:16px;display:flex;gap:10px;justify-content:center">
+          <button class="btn primary" data-a="ok">Keep driving</button>
+          <button class="btn" data-a="jobs">More jobs</button>
+        </div>
+      </div>`, 'clear');
+    this.on(scr, '[data-a=ok]', () => g.resume());
+    this.on(scr, '[data-a=jobs]', () => {
+      g.pause(false);
+      this.jobs();
+    });
+  }
+
+  postcard(pc, reward) {
+    const g = this.game;
+    const scr = this.mount('postcard', `
+      <div class="postcard glass">
+        <div class="pc-top"><h3>${esc(pc.name)}</h3></div>
+        <div class="pc-body">
+          <div class="kicker">Postcard ${g.discovery.count} of ${POSTCARDS.length} discovered</div>
+          <p>${esc(pc.text)}</p>
+          <b>+$${reward}</b>
+          <div style="text-align:right;margin-top:8px"><button class="btn small primary" data-a="ok">Lovely</button></div>
+        </div>
+      </div>`, 'clear');
+    this.on(scr, '[data-a=ok]', () => g.resume());
+  }
+}

@@ -56,7 +56,7 @@ export class Ground {
     this.blocks = layout.blocks;
     for (const b of layout.blocks) {
       fill(b.x0 - SIDEWALK, b.z0 - SIDEWALK, b.x1 + SIDEWALK, b.z1 + SIDEWALK, SURF.curb);
-      const lawn = b.kind === 'park' || b.district === 'hillcrest' || b.district === 'eastside';
+      const lawn = b.kind !== 'parking' && (b.kind === 'park' || b.district === 'hillcrest' || b.district === 'eastside');
       fill(b.x0, b.z0, b.x1, b.z1, lawn ? SURF.grass : SURF.curb);
     }
     // Roads and intersections on top.

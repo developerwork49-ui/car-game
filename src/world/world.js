@@ -28,7 +28,7 @@ export class World {
         this.ground = new Ground(this.layout);
         this.collision = new CollisionWorld(this.plan.colliders, this.plan.circles);
         this.env = new Environment(this.scene, this.renderer, this.quality);
-        this.scene.add(buildRoads(this.layout, this.quality));
+        this.scene.add(buildRoads(this.layout, this.quality, this.plan));
       }],
       ['Raising the skyline', () => {
         this.scene.add(buildBuildings(this.plan, this.quality));

@@ -51,6 +51,7 @@ export function buildCityPlan(layout, seed) {
   const circles = []; // round colliders {x,z,r}
   const props = { lamps: [], trees: [], palms: [], benches: [], fountains: [], ponds: [], cranes: [], hydrants: [], parkedCars: [] };
   const lights = []; // decorative point emitters (neon signs etc) {x,y,z,color}
+  const bays = []; // parking bays {x,z,yaw,w,d,lot,occupied}
 
   const addBox = (b) => {
     boxes.push(b);
@@ -69,6 +70,9 @@ export function buildCityPlan(layout, seed) {
       case 'plaza':
         planPlaza(brng, rect, props, circles, colliders);
         continue;
+      case 'parking':
+        planParking(brng, block, rect, props, colliders, bays);
+        continue;
       default:
         break;
     }
@@ -86,7 +90,49 @@ export function buildCityPlan(layout, seed) {
   planHarbor(rng, addBox, props, colliders);
   planBoundary(colliders);
 
-  return { boxes, roofs, colliders, circles, props, lights };
+  return { boxes, roofs, colliders, circles, props, lights, bays };
+}
+
+// Rows of nose-in bays facing north/south aisles, ~55% occupied.
+export const BAY = { w: 2.8, d: 5.6, aisle: 7.5 };
+function planParking(rng, block, rect, props, colliders, bays) {
+  const margin = 3;
+  const cxm = (rect.x0 + rect.x1) / 2;
+  const span = Math.min(rect.x1 - rect.x0 - margin * 2, 50);
+  const x0 = cxm - span / 2;
+  const x1 = cxm + span / 2;
+  const depth = BAY.d * 4 + BAY.aisle;
+  let z = Math.max(rect.z0 + margin, (rect.z0 + rect.z1) / 2 - depth / 2);
+  const zEnd = z + depth + 0.01;
+  let row = 0;
+  // Trees around the lot edge.
+  for (let x = rect.x0 + 3; x < rect.x1 - 2; x += 9) {
+    for (const tz of [rect.z0 + 2, rect.z1 - 2]) {
+      props.trees.push({ x, z: tz, s: rng.float(0.8, 1.1), kind: 0 });
+      colliders.push({ x0: x - 0.4, x1: x + 0.4, z0: tz - 0.4, z1: tz + 0.4 });
+    }
+  }
+  // Pattern: [bays facing north][aisle][bays facing south][bays facing north]...
+  while (z + BAY.d <= Math.min(rect.z1 - margin, zEnd)) {
+    const facing = row % 2 === 0 ? 0 : Math.PI; // yaw 0 faces -z (north)
+    const n = Math.floor((x1 - x0) / BAY.w);
+    const startX = x0 + ((x1 - x0) - n * BAY.w) / 2;
+    for (let k = 0; k < n; k++) {
+      const cx = startX + BAY.w * (k + 0.5);
+      const cz = z + BAY.d / 2;
+      const occupied = rng.chance(0.55);
+      const bay = { x: cx, z: cz, yaw: facing, w: BAY.w, d: BAY.d, lot: block.id, occupied };
+      bays.push(bay);
+      if (occupied) {
+        props.parkedCars.push({ x: cx, z: cz + (rng.float(-0.25, 0.25)), yaw: facing + (rng.chance(0.5) ? Math.PI : 0) + rng.float(-0.03, 0.03), type: rng.int(0, 6), seed: rng.next() });
+        colliders.push({ x0: cx - 0.95, x1: cx + 0.95, z0: cz - 2.35, z1: cz + 2.35 });
+      }
+    }
+    z += BAY.d;
+    row++;
+    // Double rows share a back line; aisles between pairs.
+    if (row % 2 === 0) z += BAY.aisle;
+  }
 }
 
 function planLot(rng, district, lot, addBox, roofs, props, circles, lights) {

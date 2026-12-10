@@ -137,6 +137,8 @@ export function buildLayout() {
       }
       // Meridian Plaza: an open civic square in the heart of downtown.
       if (i === 5 && j === 4) kind = 'plaza';
+      // Surface car parks (precision-parking jobs happen here).
+      if ((i === 3 && j === 5) || (i === 6 && j === 6) || (i === 9 && j === 4)) kind = 'parking';
       blocks.push({ id: blocks.length, i, j, x0, x1, z0, z1, district, kind });
     }
   }
