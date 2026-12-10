@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { colored, glowMaterial } from './props.js';
 import { shared } from './environment.js';
 import { beachHeight } from './ground.js';
-import { hillHeight } from './environment.js';
+import { terrainHeight } from './environment.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 
@@ -371,9 +371,11 @@ function makeHillSign() {
     side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(220, 34), mat);
-  const sx = -40;
-  const sz = -1020;
-  mesh.position.set(sx, hillHeight(sx, sz) + 14, sz);
+  const sx = -230;
+  const sz = -960;
+  mesh.position.set(sx, terrainHeight(sx, sz) + 14, sz);
+  mesh.rotation.order = 'YXZ';
+  mesh.rotation.y = 0.35; // turned toward downtown
   mesh.rotation.x = -0.35;
   mesh.userData.night = uniforms.uNight;
   return mesh;

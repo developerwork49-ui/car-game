@@ -5,12 +5,13 @@ import { RNG } from '../core/rng.js';
 import { SIDEWALK, CURB_H, XS, COAST_Z, ROAD_TYPES, SHORE_Z, WEST_SHORE_X } from './layout.js';
 import { BOUNDS } from './cityPlan.js';
 import { Weather } from './weather.js';
+import { RIDGE_GAP } from './cityPlan.js';
 
 const WHITE = [0.92, 0.92, 0.9];
 const YELLOW = [0.95, 0.72, 0.18];
 const MARK_Y = 0.018;
 
-function asphaltTexture() {
+export function asphaltTexture() {
   return canvasTexture(256, (ctx, s) => {
     ctx.fillStyle = '#5a5a5c';
     ctx.fillRect(0, 0, s, s);
@@ -207,8 +208,12 @@ export function buildRoads(layout, quality, plan) {
   const rx1 = XS[XS.length - 1] + hwA;
   const rz0 = BOUNDS.north + 26 + SIDEWALK; // = north road edge
   const rz1 = COAST_Z + hwA;
+  // Gap in the north sidewalk where Ridge Drive leaves the city.
+  const gx0 = RIDGE_GAP.x0;
+  const gx1 = RIDGE_GAP.x1;
   const outer = [
-    [rx0 - SIDEWALK, rz0 - SIDEWALK, rx1 + SIDEWALK, rz0],
+    [rx0 - SIDEWALK, rz0 - SIDEWALK, gx0, rz0],
+    [gx1, rz0 - SIDEWALK, rx1 + SIDEWALK, rz0],
     [rx0 - SIDEWALK, rz1, rx1 + SIDEWALK, rz1 + SIDEWALK],
     [rx0 - SIDEWALK, rz0, rx0, rz1],
     [rx1, rz0, rx1 + SIDEWALK, rz1],

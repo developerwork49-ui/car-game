@@ -4,6 +4,7 @@ import { SIDEWALK, SHORE_Z, WEST_SHORE_X, COAST_Z, XS, ROAD_TYPES } from '../wor
 import { BOUNDS } from '../world/cityPlan.js';
 import { POSTCARDS } from '../gameplay/discovery.js';
 import { JOB_TYPES } from '../gameplay/jobs.js';
+import { ridgeRoad, RIDGE } from '../world/hillroad.js';
 
 const PPM = 0.6; // pixels per metre in the base map
 
@@ -16,7 +17,7 @@ export class MapRenderer {
   constructor(layout, plan) {
     this.layout = layout;
     this.x0 = WEST_SHORE_X - 120;
-    this.z0 = BOUNDS.north - 120;
+    this.z0 = Math.min(BOUNDS.north - 120, ridgeRoad.bounds.z0 - 30);
     this.x1 = BOUNDS.east + 160;
     this.z1 = SHORE_Z + 160;
     const w = Math.ceil((this.x1 - this.x0) * PPM);
@@ -71,6 +72,20 @@ export class MapRenderer {
       ctx.fillStyle = '#d8d2c6';
       ctx.fillRect(X(n.x - n.hx), Z(n.z - n.hz), n.hx * 2 * PPM, n.hz * 2 * PPM);
     }
+    // Ridge Drive.
+    ctx.strokeStyle = '#d8cfbd';
+    ctx.lineWidth = RIDGE.halfWidth * 2 * PPM;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < ridgeRoad.count; i++) {
+      if (i) ctx.lineTo(X(ridgeRoad.x[i]), Z(ridgeRoad.z[i]));
+      else ctx.moveTo(X(ridgeRoad.x[i]), Z(ridgeRoad.z[i]));
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#d8cfbd';
+    ctx.beginPath();
+    ctx.arc(X(ridgeRoad.overlook.x), Z(ridgeRoad.overlook.z), RIDGE.overlookR * PPM, 0, Math.PI * 2);
+    ctx.fill();
     this.X = X;
     this.Z = Z;
   }

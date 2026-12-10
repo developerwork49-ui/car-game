@@ -82,6 +82,15 @@ export class PlayerCar {
       const type = world.ground.typeAt(p.x, p.z);
       this.surfaceType = type;
       p.surface = SURFACES[SURF_NAMES[type]];
+      if (steps === 0) {
+        // Road grade along the heading (for hill climbs).
+        const fx = -Math.sin(p.yaw);
+        const fz = -Math.cos(p.yaw);
+        const ahead = world.ground.heightAt(p.x + fx * 1.5, p.z + fz * 1.5);
+        const behind = world.ground.heightAt(p.x - fx * 1.5, p.z - fz * 1.5);
+        const g = (ahead - behind) / 3;
+        p.grade = Math.abs(g) < 0.6 ? g : 0; // ignore steps like curbs
+      }
       p.step(STEP, input);
       const hit = resolveStatic(world.collision, p);
       if (world.dynamic) this.events.impact = Math.max(this.events.impact, world.dynamic(p));
@@ -97,7 +106,9 @@ export class PlayerCar {
       this.events.curb = Math.abs(gh - this.groundY) * p.speed;
       this.suspension.vy += (this.groundY - gh) * 6 + Math.sign(gh - this.groundY) * 0.6;
     }
-    this.groundY = lerp(this.groundY, gh, clamp(dt * 14, 0, 1));
+    // Smooth slopes are followed exactly; steps (curbs) ease in for a bump.
+    if (Math.abs(gh - this.groundY) < 0.12 || Math.abs(this.physics.grade) > 0.02) this.groundY = gh;
+    else this.groundY = lerp(this.groundY, gh, clamp(dt * 14, 0, 1));
     this.events.splash = world.ground.typeAt(p.x, p.z) === SURF.water && gh < -0.5;
     this.updateVisuals(dt);
   }
@@ -119,7 +130,10 @@ export class PlayerCar {
     s.y += s.vy * dt;
 
     m.root.position.set(p.x, this.groundY, p.z);
+    m.root.rotation.order = 'YXZ';
     m.root.rotation.y = p.yaw;
+    this.pitch = lerp(this.pitch || 0, Math.atan(p.grade || 0), clamp(dt * 10, 0, 1));
+    m.root.rotation.x = this.pitch;
     m.body.rotation.x = s.pitch;
     m.body.rotation.z = s.roll;
     m.body.position.y = s.y * 0.5;

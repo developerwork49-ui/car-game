@@ -3,6 +3,7 @@
 // rolling resistance, curb bumps and "splash" detection.
 import { SIDEWALK, CURB_H, SHORE_Z, WEST_SHORE_X, XS, COAST_Z, ROAD_TYPES } from './layout.js';
 import { BOUNDS } from './cityPlan.js';
+import { ridgeRoad } from './hillroad.js';
 
 export const SURF = { asphalt: 0, curb: 1, grass: 2, sand: 3, water: 4 };
 export const SURF_NAMES = ['asphalt', 'curb', 'grass', 'sand', 'water'];
@@ -84,9 +85,13 @@ export class Ground {
   }
 
   typeAt(x, z) {
+    if (z < BOUNDS.north + 34 && ridgeRoad.surfaceAt(x, z) !== null) return SURF.asphalt;
     const ix = Math.floor(x - this.x0);
     const iz = Math.floor(z - this.z0);
-    if (ix < 0 || iz < 0 || ix >= this.w || iz >= this.h) return SURF.water;
+    if (ix < 0 || iz < 0 || ix >= this.w || iz >= this.h) {
+      // Beyond the map: hills to the north and east, sea to the south and west.
+      return z < this.z0 || x > this.x0 + this.w ? SURF.grass : SURF.water;
+    }
     return this.data[iz * this.w + ix];
   }
 
@@ -97,6 +102,10 @@ export class Ground {
   }
 
   heightAt(x, z) {
+    if (z < BOUNDS.north + 34) {
+      const h = ridgeRoad.surfaceAt(x, z);
+      if (h !== null) return h;
+    }
     const t = this.typeAt(x, z);
     if (t === SURF.sand) return Math.max(beachHeight(z), -0.9);
     return this.heightOf(t);

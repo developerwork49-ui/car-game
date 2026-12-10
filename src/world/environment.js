@@ -4,6 +4,7 @@ import { clamp, lerp, smoothstep } from '../core/rng.js';
 import { XS, ZS, SHORE_Z, WEST_SHORE_X, COAST_Z } from './layout.js';
 import { BOUNDS } from './cityPlan.js';
 import { beachHeight, BEACH } from './ground.js';
+import { conformToRoad, ridgeRoad } from './hillroad.js';
 
 // Shared uniforms consumed by many materials (buildings, lamps, water...).
 export const shared = {
@@ -231,7 +232,14 @@ export function hillHeight(x, z) {
   const d = Math.max(dn, de);
   if (d <= 0) return 0;
   const rise = smoothstep(0, 260, d) * 150 + smoothstep(200, 900, d) * 180;
-  return rise * (0.55 + 0.75 * fbm(x * 0.004, z * 0.004, 7)) - 2;
+  let h = rise * (0.55 + 0.75 * fbm(x * 0.004, z * 0.004, 7)) - 2;
+  // Ridge Drive corridor: hills are capped to a gentle ramp so the overlook
+  // looks out over the city; tall hills either side frame the view.
+  const cx = smoothstep(-170, -60, x) * (1 - smoothstep(290, 400, x));
+  const cz = 1 - smoothstep(-1110, -1230, z);
+  const cap = 0.18 * Math.max(0, BOUNDS.north - z) + 2;
+  if (h > cap) h -= (h - cap) * cx * cz;
+  return h;
 }
 
 // Distant scenery uses its own, much longer fog so ridgelines stay readable
@@ -248,12 +256,52 @@ export function farFog(mat, near = 300, far = 2600) {
   return mat;
 }
 
+// Terrain height including the valley carved for Ridge Drive.
+export function terrainHeight(x, z) {
+  const natural = hillHeight(x, z);
+  if (natural <= 0 && z > BOUNDS.north) return natural;
+  return conformToRoad(x, z, natural);
+}
+
+// 1D coordinate list: coarse everywhere, fine inside [f0, f1].
+function axisCoords(a0, a1, f0, f1, coarse, fine) {
+  const out = [];
+  let v = a0;
+  while (v < a1) {
+    out.push(v);
+    v += v >= f0 - coarse && v < f1 ? fine : coarse;
+  }
+  out.push(a1);
+  return out;
+}
+
 function buildHills() {
-  const size = 3200;
-  const seg = 96;
-  const geo = new THREE.PlaneGeometry(size, size, seg, seg);
-  geo.rotateX(-Math.PI / 2);
-  geo.translate(0, 0, -300);
+  const b = ridgeRoad.bounds;
+  const xs = axisCoords(-1600, 1600, b.x0 - 60, b.x1 + 60, 34, 8);
+  const zs = axisCoords(-1900, 1300, b.z0 - 60, b.z1 + 30, 34, 8);
+  const nx = xs.length;
+  const nz = zs.length;
+  const positions = new Float32Array(nx * nz * 3);
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const k = (j * nx + i) * 3;
+      positions[k] = xs[i];
+      positions[k + 2] = zs[j];
+    }
+  }
+  const index = [];
+  for (let j = 0; j < nz - 1; j++) {
+    for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i;
+      const b2 = a + 1;
+      const c = a + nx;
+      const d = c + 1;
+      index.push(a, c, b2, b2, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setIndex(index);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const grass = new THREE.Color(0x5d7a3a);
@@ -263,7 +311,7 @@ function buildHills() {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    let y = hillHeight(x, z);
+    let y = terrainHeight(x, z);
     // Sink terrain under the ocean and west harbour so the water reads.
     if (z > SHORE_Z + 40 || x < WEST_SHORE_X - 40) y = Math.min(y, -6);
     pos.setY(i, y - 0.05);

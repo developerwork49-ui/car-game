@@ -53,6 +53,7 @@ export class VehiclePhysics {
     this.ay = 0; // filtered lateral accel
     this.surface = SURFACES.asphalt;
     this.wet = 0;
+    this.grade = 0; // rise over run along the heading
     this.engineOn = true;
     // Telemetry for audio/visual effects.
     this.speed = 0;
@@ -251,7 +252,8 @@ export class VehiclePhysics {
 
     const cosD = Math.cos(this.steer);
     const sinD = Math.sin(this.steer);
-    const Fx = fxR + fxF * cosD - fyF * sinD + dragX;
+    const slope = -m * GRAVITY * this.grade / Math.sqrt(1 + this.grade * this.grade);
+    const Fx = fxR + fxF * cosD - fyF * sinD + dragX + slope;
     const Fy = fyR + fyF * cosD + fxF * sinD + dragY;
     const torque = s.a * (fyF * cosD + fxF * sinD) - s.b * fyR;
 

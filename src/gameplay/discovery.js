@@ -8,7 +8,7 @@ export const POSTCARDS = [
   { id: 'lifeguard', name: 'Lifeguard Point', x: 330, z: 330, r: 30, text: 'Where Sunset Beach meets the Pacific swell.' },
   { id: 'cranes', name: 'The Iron Giants', x: -640, z: 345, r: 35, text: 'Old Harbor\'s gantry cranes, still working through the night.' },
   { id: 'foundry', name: 'Foundry Row', x: -560, z: -310, r: 35, text: 'Brick chimneys from the city\'s industrial past.' },
-  { id: 'ridge', name: 'Ridge Parkway', x: 100, z: -650, r: 35, text: 'The northern edge, where the city gives way to golden hills.' },
+  { id: 'overlook', name: 'Solace Overlook', x: 40, z: -1062, r: 22, text: 'Top of Ridge Drive. The whole bay at your feet - worth every hairpin.' },
   { id: 'eastgate', name: 'Eastgate Sunrise', x: 690, z: -250, r: 35, text: 'First light in Solace Bay lands right here.' },
   { id: 'lighthouse', name: 'Lighthouse View', x: -780, z: 250, r: 35, text: 'Across the bay, the old lighthouse keeps watch.' },
   { id: 'canyon', name: 'Downtown Canyon', x: 30, z: -195, r: 25, text: 'Meridian Avenue between the tallest towers in town.' },

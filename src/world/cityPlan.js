@@ -1,6 +1,7 @@
 // Turns the road layout into concrete buildings, props and collision shapes.
 // Pure data: renderer, physics and tests all consume the same plan.
 import { RNG, clamp } from '../core/rng.js';
+import { ridgeColliders } from './hillroad.js';
 import { XS, ZS, SIDEWALK, COAST_Z, SHORE_Z, WEST_SHORE_X, ROAD_TYPES } from './layout.js';
 
 // Facade styles understood by the building shader (src/world/buildings.js).
@@ -101,6 +102,7 @@ export function buildCityPlan(layout, seed) {
   }
   planHarbor(rng, addBox, props, colliders);
   planBoundary(colliders);
+  for (const c of ridgeColliders()) circles.push(c);
 
   return { boxes, roofs, colliders, circles, props, lights, bays };
 }
@@ -375,12 +377,15 @@ function planHarbor(rng, addBox, props, colliders) {
   void colliders;
 }
 
+export const RIDGE_GAP = { x0: 150 - 4.6, x1: 150 + 4.6 };
+
 function planBoundary(colliders) {
   const t = 20;
   const north = ZS[0] - ROAD_TYPES.avenue.halfWidth - SIDEWALK - 26;
   const east = XS[11] + ROAD_TYPES.avenue.halfWidth + SIDEWALK + 26;
   // North and east guard rails (beyond them the hills rise).
-  colliders.push({ x0: WEST_SHORE_X - 50, x1: east + 50, z0: north - t, z1: north, wall: true });
+  colliders.push({ x0: WEST_SHORE_X - 50, x1: RIDGE_GAP.x0 - 1.2, z0: north - t, z1: north, wall: true });
+  colliders.push({ x0: RIDGE_GAP.x1 + 1.2, x1: east + 50, z0: north - t, z1: north, wall: true });
   colliders.push({ x0: east, x1: east + t, z0: north - 50, z1: SHORE_Z + 120, wall: true });
 }
 

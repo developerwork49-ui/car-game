@@ -9,6 +9,8 @@ import { World } from './world/world.js';
 import { EnvMapper } from './world/envmap.js';
 import { DistanceCuller } from './world/culler.js';
 import { AmbientLife } from './world/life.js';
+import { ridgeRoad } from './world/hillroad.js';
+const __ridgeRef = ridgeRoad;
 import { Weather } from './world/weather.js';
 import { districtAt, nearestEdge, DISTRICTS, SHORE_Z } from './world/layout.js';
 import { SURF_NAMES } from './world/ground.js';
@@ -66,6 +68,7 @@ class Game {
     this.routeTimer = 0;
     this.respawnTimer = 0;
     this.inNode = -1;
+    this.__ridge = __ridgeRef; // exposed for automated tests
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -864,6 +867,7 @@ class Game {
       this.streetTimer = 0.3;
       const ne2 = nearestEdge(this.world.layout, p.x, p.z);
       this.street = ne2.dist < 30 ? ne2.edge.name : '';
+      if (p.z < -660 && ridgeRoad.surfaceAt(p.x, p.z) !== null) this.street = 'Ridge Drive';
       const d = districtAt(p.x, p.z);
       if (d !== this.lastDistrict && driving) {
         this.lastDistrict = d;

@@ -290,8 +290,13 @@ export function buildProps(plan, quality) {
   const barrier = new THREE.MeshLambertMaterial({ color: 0xb8b4aa });
   const north = BOUNDS.north;
   const east = BOUNDS.east;
-  const nb = new THREE.Mesh(new THREE.BoxGeometry(east - WEST_SHORE_X, 0.9, 0.6), barrier);
-  nb.position.set((east + WEST_SHORE_X) / 2, 0.45, north);
+  const gapL = 150 - 5.8;
+  const gapR = 150 + 5.8;
+  const nb = new THREE.Mesh(new THREE.BoxGeometry(gapL - WEST_SHORE_X, 0.9, 0.6), barrier);
+  nb.position.set((gapL + WEST_SHORE_X) / 2, 0.45, north);
+  const nb2 = new THREE.Mesh(new THREE.BoxGeometry(east - gapR, 0.9, 0.6), barrier);
+  nb2.position.set((east + gapR) / 2, 0.45, north);
+  group.add(nb2);
   const eb = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, SHORE_Z - north), barrier);
   eb.position.set(east, 0.45, (SHORE_Z + north) / 2);
   group.add(nb, eb);

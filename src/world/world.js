@@ -8,6 +8,7 @@ import { Environment } from './environment.js';
 import { buildRoads } from './roads.js';
 import { buildBuildings } from './buildings.js';
 import { buildProps } from './props.js';
+import { buildRidge } from './ridgeMesh.js';
 import { WORLD_SEED } from '../config.js';
 
 export class World {
@@ -36,6 +37,7 @@ export class World {
       }],
       ['Planting palms', () => {
         this.scene.add(buildProps(this.plan, this.quality));
+        this.scene.add(buildRidge(this.quality));
       }],
     ];
   }

@@ -101,7 +101,7 @@ Quality presets (Low / Medium / High) are picked from `deviceMemory` and core co
 ## 8. Roadmap (next steps, in priority order)
 
 1. **Playtest on real devices.** Tune steering sensitivity, camera lag and audio mix by feel. Add a frame-time overlay.
-2. **More hand-placed character:** a pier, a hilltop observatory road with curves, a stadium, a tunnel and a freeway loop. The road graph supports arbitrary segments; rendering and AI already handle generic directions.
+2. **More hand-placed roads:** Ridge Drive (a spline road with elevation, terrain carved to fit, guard rails and slope physics) is the template. Next could be a coastal cliff road east, a tunnel and a freeway loop with traffic on spline lanes.
 3. **Car damage visuals** (dents and scuffs via vertex displacement) and a repair shop.
 4. **More job variety:** VIP limo (comfort plus timing), tow-truck missions, valet parking (Dr. Driving homage).
 5. **Release signing** with a private keystore kept in GitHub Secrets, plus an AAB for the Play Store (requires Gradle, so build in CI).
