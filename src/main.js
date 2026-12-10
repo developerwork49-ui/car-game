@@ -141,7 +141,7 @@ class Game {
         this.input.sensitivity = this.save.settings.sensitivity;
         this.startBtn = document.createElement('div');
         this.startBtn.className = 'start-btn hidden';
-        this.startBtn.innerHTML = 'ENGINE<br>START<small>STOP</small>';
+        this.startBtn.innerHTML = 'ENGINE<br>START<small>TAP</small>';
         this.startBtn.style.position = 'absolute';
         this.startBtn.style.pointerEvents = 'auto';
         ui.appendChild(this.startBtn);
@@ -269,6 +269,7 @@ class Game {
     this.rig.pos.copy(this.camera.position);
     this.rig.yaw = this.player.physics.yaw;
     this.rig.mode = this.save.settings.camera || 'chase';
+    if (this.camera.position.distanceTo(this.player.position) > 25) this.rig.snap(this.player);
     this.audio.ui('door');
     if (this.player.physics.engineOn) {
       this.enterDrive();
@@ -276,7 +277,7 @@ class Game {
     }
     this.state = 'intro';
     this.startBtn.classList.remove('hidden', 'cranking');
-    if (!this.save.tutorialDone) this.hud.toast(this.isTouch ? 'Press ENGINE START' : 'Press ENGINE START (or Enter)', 'info');
+    this.startBtn.querySelector('small').textContent = this.isTouch ? 'TAP' : 'ENTER';
   }
 
   startEngine() {
@@ -318,13 +319,32 @@ class Game {
     }
     if (!this.save.tutorialDone) {
       this.save.tutorialDone = true;
-      setTimeout(() => this.hud.toast('Glowing pillars are jobs. Drive into one!', 'gold'), 1500);
-      setTimeout(() => this.hud.toast('Find all 12 postcard spots around the bay', 'info'), 5000);
+      this.showCoach();
+      setTimeout(() => this.hud.toast('Glowing pillars are jobs. Drive into one!', 'gold'), 9000);
+      setTimeout(() => this.hud.toast('Find all 12 postcard spots around the bay', 'info'), 13000);
     }
     const d = districtAt(this.player.physics.x, this.player.physics.z);
     this.hud.banner('Welcome to', DISTRICTS[d].name);
     this.lastDistrict = d;
     this.streetTimer = 0;
+  }
+
+  // First-drive coach marks pointing at the controls.
+  showCoach() {
+    const el = document.createElement('div');
+    el.className = 'coach';
+    el.innerHTML = this.isTouch
+      ? `<div class="tip t-wheel">Drag the wheel to steer</div>
+         <div class="tip t-gas">Hold GAS to go</div>
+         <div class="tip t-brake">BRAKE • hold when stopped to reverse</div>`
+      : `<div class="tip keys">W / ↑ accelerate • S / ↓ brake &amp; reverse<br>A D / ← → steer • Space handbrake<br>C camera • M map • J jobs • Esc pause</div>`;
+    document.getElementById('ui').appendChild(el);
+    const done = () => {
+      el.style.transition = 'opacity 0.6s';
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 700);
+    };
+    setTimeout(done, 9000);
   }
 
   pause(showMenu = true) {

@@ -202,3 +202,20 @@ input[type=range] { width: 160px; accent-color: var(--accent); }
   .cbtn { width: 42px; height: 42px; font-size: 10px; }
   .banner { bottom: 128px; font-size: 24px; }
 }
+
+/* Cinematic vignette */
+#vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.38) 100%); }
+
+/* First-drive coach marks */
+.coach { position: absolute; inset: 0; pointer-events: none; }
+.coach .tip { position: absolute; padding: 8px 12px; border-radius: 10px; background: rgba(255, 180, 84, 0.95); color: #1a0f08; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; box-shadow: 0 6px 18px rgba(0,0,0,0.4); max-width: 190px; }
+.coach .tip::after { content: ''; position: absolute; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
+.coach .t-wheel { left: calc(40px + var(--safe-l)); bottom: 196px; }
+.coach .t-wheel::after { left: 60px; bottom: -5px; }
+.coach .t-gas { right: calc(14px + var(--safe-r)); bottom: 176px; }
+.coach .t-gas::after { right: 30px; bottom: -5px; }
+.coach .t-brake { right: calc(110px + var(--safe-r)); bottom: 178px; }
+.coach .t-brake::after { left: 40px; bottom: -5px; }
+.coach .keys { left: 50%; top: 24%; transform: translateX(-50%); max-width: 420px; text-align: center; line-height: 1.6; }
+.coach .keys::after { display: none; }
+@media (max-height: 420px) { .coach .t-wheel { bottom: 166px; } .coach .t-gas { bottom: 150px; } .coach .t-brake { bottom: 158px; } }
