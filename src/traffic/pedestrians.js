@@ -8,7 +8,7 @@ import { RNG } from '../core/rng.js';
 const SHIRTS = [0xd8434a, 0x3a6fd8, 0xf2f2f2, 0x2a2a2e, 0xe0a83a, 0x4caf7a, 0x9a5ad0, 0xf07a3a, 0x6ab0d8, 0xc8b090];
 const SKIN = [0xf1c8a8, 0xd9a47a, 0xa8714a, 0x6e4a32];
 
-function personGeometry() {
+export function personGeometry() {
   const parts = [];
   const add = (g, hex, part) => {
     const geo = g.index ? g.toNonIndexed() : g;

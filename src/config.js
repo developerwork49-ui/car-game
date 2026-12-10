@@ -60,7 +60,7 @@ export const PHYSICS_HZ = 120;
 export const GRAVITY = 9.81;
 
 // Day length in real seconds (a full 24h cycle).
-export const DAY_LENGTH = 24 * 60;
+export const DAY_LENGTH = 40 * 60;
 export const START_HOUR = 17.4; // golden hour
 
 export const KMH = 3.6;

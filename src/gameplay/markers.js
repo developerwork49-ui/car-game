@@ -10,7 +10,7 @@ const pillarMat = (color) => new THREE.ShaderMaterial({
     void main(){
       float fade = pow(1.0 - vUv.y, 1.6);
       float band = 0.75 + 0.25 * sin(vUv.y * 40.0 - uTime * 4.0);
-      gl_FragColor = vec4(uColor * fade * band * uAlpha * 1.4, 1.0);
+      gl_FragColor = vec4(uColor * fade * band * uAlpha * 1.1, 1.0);
     }`,
   transparent: true,
   depthWrite: false,
@@ -48,7 +48,7 @@ export class Marker {
   update(t, camDist = 50) {
     this.mat.uniforms.uTime.value = t;
     // Fade the pillar when the camera is right next to it.
-    this.mat.uniforms.uAlpha.value = Math.min(1, Math.max(0.15, (camDist - 4) / 30));
+    this.mat.uniforms.uAlpha.value = Math.min(1, Math.max(0.1, (camDist - 6) / 70));
     if (this.ring) {
       const s = 1 + 0.15 * Math.sin(t * 4);
       this.ring.scale.set(s, s, s);

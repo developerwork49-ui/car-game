@@ -21,7 +21,7 @@ import { CameraRig } from './camera/cameraRig.js';
 import { Traffic, TRAFFIC_TYPES } from './traffic/traffic.js';
 import { Signals } from './traffic/signals.js';
 import { signalState } from './traffic/lanes.js';
-import { Pedestrians } from './traffic/pedestrians.js';
+import { Pedestrians, personGeometry } from './traffic/pedestrians.js';
 import { AudioSystem } from './audio/audio.js';
 import { Radio } from './audio/radio.js';
 import { Jobs, JOB_TYPES } from './gameplay/jobs.js';
@@ -125,6 +125,22 @@ class Game {
         this.offerMarkers = [0, 1, 2, 3].map(() => new Marker(this.scene, 0xffffff, { height: 45, radius: 2.2 }));
         this.targetMarker = new Marker(this.scene, 0xffb454, { height: 90, radius: 3 });
         this.bayMarker = new BayMarker(this.scene);
+        // A waiting taxi passenger who waves from the kerb.
+        const pg = personGeometry();
+        {
+          // Paint per body part: skin head, coloured shirt/arms, dark trousers.
+          const part = pg.attributes.aPart.array;
+          const col = pg.attributes.color.array;
+          for (let i = 0; i < part.length; i++) {
+            const c = part[i] === 2 ? [0.85, 0.62, 0.45] : part[i] >= 5 ? [0.16, 0.18, 0.24] : [0.95, 0.45, 0.2];
+            col[i * 3] = c[0];
+            col[i * 3 + 1] = c[1];
+            col[i * 3 + 2] = c[2];
+          }
+        }
+        this.passenger = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xffffff }));
+        this.passenger.visible = false;
+        this.scene.add(this.passenger);
         this.mapRenderer = new MapRenderer(this.world.layout, this.world.plan);
       }],
       ['Setting up the dashboard', () => {
@@ -159,10 +175,13 @@ class Game {
         this.fpsEl = document.getElementById('dbg');
       }],
     ];
+    this.loadTimings = {};
     for (let i = 0; i < steps.length; i++) {
       onProgress(steps[i][0], i / steps.length);
       await nextFrame();
+      const t0 = performance.now();
       steps[i][1]();
+      this.loadTimings[steps[i][0]] = Math.round(performance.now() - t0);
     }
     this.scene.updateMatrixWorld(true);
     this.culler = new DistanceCuller(this.scene, this.quality.drawDistance);
@@ -724,7 +743,10 @@ class Game {
     if (this.weather.flash > 0) this.renderer.toneMappingExposure += this.weather.flash * 1.4;
     this.culler.update(dt, this.camera.position);
     this.envMapper.refresh();
-    for (const m of this.offerMarkers) m.update(this.clock, 50);
+    for (const m of this.offerMarkers) {
+      const mp = m.group.position;
+      m.update(this.clock, Math.hypot(this.camera.position.x - mp.x, this.camera.position.z - mp.z));
+    }
     const tm = this.targetMarker.group.position;
     this.targetMarker.update(this.clock, Math.hypot(this.camera.position.x - tm.x, this.camera.position.z - tm.z));
     this.renderer.render(this.scene, this.camera);
@@ -941,6 +963,20 @@ class Game {
         } else this.targetMarker.show(job.target.x, job.target.z, 0.02);
       } else this.targetMarker.hide();
     }
+    // Taxi passenger: visible at the pickup (offer or active phase 0).
+    const taxiOffer = !jobs.active ? jobs.offers.find((o) => o.kind === 'taxi') : jobs.active.kind === 'taxi' && jobs.active.phase === 0 ? jobs.active.offer : null;
+    if (taxiOffer) {
+      const st = taxiOffer.start;
+      // Stand on the kerb to the right of the lane, facing the road.
+      const fx = -Math.sin(st.yaw);
+      const fz = -Math.cos(st.yaw);
+      const side = 4.6;
+      this.passenger.position.set(st.x - fz * side, 0.15 + Math.abs(Math.sin(this.clock * 6)) * 0.05, st.z + fx * side);
+      this.passenger.rotation.y = st.yaw - Math.PI / 2;
+      this.passenger.rotation.z = Math.sin(this.clock * 5) * 0.08;
+      this.passenger.visible = true;
+    } else this.passenger.visible = false;
+
     // GPS route refresh.
     this.routeTimer -= dt;
     const target = jobs.active ? jobs.active.target : this.waypoint;
