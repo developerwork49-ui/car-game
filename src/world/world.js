@@ -26,6 +26,7 @@ export class World {
       }],
       ['Paving the streets', () => {
         this.ground = new Ground(this.layout);
+        for (const p of this.plan.props.ponds) this.ground.addPond(p);
         this.collision = new CollisionWorld(this.plan.colliders, this.plan.circles);
         this.env = new Environment(this.scene, this.renderer, this.quality);
         this.scene.add(buildRoads(this.layout, this.quality, this.plan));

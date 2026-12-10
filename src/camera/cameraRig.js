@@ -142,8 +142,9 @@ export class CameraRig {
     const rx = Math.cos(o.angle);
     const rz = -Math.sin(o.angle);
     this.camera.lookAt(o.target.x - rx * shift, o.target.y + 0.7, o.target.z - rz * shift);
-    if (this.camera.fov !== 45) {
-      this.camera.fov = 45;
+    const fov = Math.max(30, Math.min(55, 38 + o.radius * 0.6));
+    if (Math.abs(this.camera.fov - fov) > 0.1) {
+      this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
   }

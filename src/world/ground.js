@@ -69,6 +69,20 @@ export class Ground {
     for (const n of layout.nodes) fill(n.x - n.hx, n.z - n.hz, n.x + n.hx, n.z + n.hz, SURF.asphalt);
   }
 
+  // Ponds are water (drive in and you'll need a tow).
+  addPond(p) {
+    for (let z = Math.floor(p.z - p.rz); z <= p.z + p.rz; z++) {
+      for (let x = Math.floor(p.x - p.rx); x <= p.x + p.rx; x++) {
+        const dx = (x + 0.5 - p.x) / p.rx;
+        const dz = (z + 0.5 - p.z) / p.rz;
+        if (dx * dx + dz * dz > 1) continue;
+        const ix = x - Math.floor(this.x0);
+        const iz = z - Math.floor(this.z0);
+        if (ix >= 0 && iz >= 0 && ix < this.w && iz < this.h) this.data[iz * this.w + ix] = SURF.water;
+      }
+    }
+  }
+
   typeAt(x, z) {
     const ix = Math.floor(x - this.x0);
     const iz = Math.floor(z - this.z0);

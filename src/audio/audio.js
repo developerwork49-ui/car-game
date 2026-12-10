@@ -553,6 +553,15 @@ export class AudioSystem {
     s.stop(t + 1.5);
   }
 
+  // Silence the driving layers (used whenever the player isn't driving).
+  quiet() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    for (const n of [this.wind, this.rumble, this.squeal]) n.g.gain.setTargetAtTime(0, t, 0.08);
+    this.squealTone.g.gain.setTargetAtTime(0, t, 0.08);
+    if (this.engine) this.engine.out.gain.setTargetAtTime(0, t, 0.15);
+  }
+
   setRain(v) {
     if (!this.ready) return;
     this.rainNoise.g.gain.setTargetAtTime(v * 0.09, this.ctx.currentTime, 0.5);

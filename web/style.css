@@ -219,3 +219,9 @@ input[type=range] { width: 160px; accent-color: var(--accent); }
 .coach .keys { left: 50%; top: 24%; transform: translateX(-50%); max-width: 420px; text-align: center; line-height: 1.6; }
 .coach .keys::after { display: none; }
 @media (max-height: 420px) { .coach .t-wheel { bottom: 166px; } .coach .t-gas { bottom: 150px; } .coach .t-brake { bottom: 158px; } }
+
+/* Photo mode */
+.screen.photo { align-items: flex-end; justify-content: center; padding-bottom: 18px; touch-action: none; }
+.photo-ui { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; padding: 10px 14px; border-radius: 14px; background: rgba(8, 10, 18, 0.55); }
+.photo-hint { margin: 0 6px; }
+#vignette.strong { background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%); }

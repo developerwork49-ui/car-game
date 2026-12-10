@@ -139,7 +139,7 @@ export class AmbientLife {
       const baseY = beachHeight(f.z);
       this.ferrisHub = new THREE.Group();
       this.ferrisHub.position.set(f.x, baseY + f.r + 3, f.z);
-      this.ferrisHub.rotation.y = 1.05;
+      this.ferrisHub.rotation.y = f.rot;
       const wheel = new THREE.Mesh(ferrisGeometry(f.r), new THREE.MeshLambertMaterial({ vertexColors: true }));
       this.ferrisWheel = new THREE.Group();
       this.ferrisWheel.add(wheel);
@@ -165,7 +165,7 @@ export class AmbientLife {
       ]);
       const legMesh = new THREE.Mesh(legs, new THREE.MeshLambertMaterial({ vertexColors: true }));
       legMesh.position.set(f.x, baseY, f.z);
-      legMesh.rotation.y = 1.05;
+      legMesh.rotation.y = f.rot;
       scene.add(legMesh);
       // Night bulbs around the rim.
       this.ferrisBulbs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), bulbMaterial(), 48);

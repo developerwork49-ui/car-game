@@ -259,6 +259,10 @@ class Game {
         this.closeGarage(this.garageFrom);
         return 'handled';
       }
+      if (this.state === 'photo') {
+        this.exitPhotoMode();
+        return 'handled';
+      }
       this.resume();
       return 'handled';
     };
@@ -390,6 +394,7 @@ class Game {
     this.prevState = this.state === 'intro' ? 'intro' : 'drive';
     this.state = 'paused';
     this.audio.horn(false);
+    this.audio.quiet();
     this.touch.show(false);
     this.startBtn.classList.add('hidden');
     this.input.touch.throttle = this.input.touch.brake = 0;
@@ -410,10 +415,32 @@ class Game {
   }
 
   modal() {
+    this.audio.quiet();
     this.state = 'modal';
     this.prevState = 'drive';
     this.touch.show(false);
     this.input.touch.throttle = this.input.touch.brake = 0;
+  }
+
+  // ---------------- photo mode ----------------
+  photoMode() {
+    this.state = 'photo';
+    this.hud.show(false);
+    this.touch.show(false);
+    const p = this.player.physics;
+    const o = this.rig.orbit;
+    o.target.copy(this.player.position);
+    o.angle = p.yaw + Math.PI * 0.8;
+    o.radius = 8;
+    o.height = 2.2;
+    document.getElementById('vignette').classList.add('strong');
+    this.menus.photo();
+  }
+
+  exitPhotoMode() {
+    document.getElementById('vignette').classList.remove('strong');
+    this.state = 'paused';
+    this.menus.pause();
   }
 
   // ---------------- garage ----------------
@@ -653,15 +680,23 @@ class Game {
     this.input.update(dt);
     this.touch.update(dt);
     this.handleKeys();
-    const live = this.state === 'drive' || this.state === 'intro' || this.state === 'title' || this.state === 'garage';
+    const live = this.state === 'drive' || this.state === 'intro' || this.state === 'title' || this.state === 'garage' || this.state === 'photo';
     if (this.save.settings.timeFlow && live) this.hour = (this.hour + dt * this.timeScale) % 24;
     this.env.setHour(this.hour);
     const p = this.player.physics;
 
     if (this.state === 'drive' || this.state === 'intro') {
       this.updateDrive(dt);
+    } else if (this.state === 'photo') {
+      // Frozen car, living world, free orbit camera.
+      this.audio.quiet();
+      this.traffic.update(dt, p, null);
+      this.peds.update(dt, p);
+      this.rig.updateOrbit(dt, this.player.position, 0);
+      this.player.updateVisuals(dt);
     } else if (this.state === 'title' || this.state === 'garage') {
       // Idle world: traffic keeps flowing while the camera orbits the car.
+      this.audio.quiet();
       this.traffic.update(dt, p, null);
       this.peds.update(dt, p);
       if (!this.freezeCam) this.rig.updateOrbit(dt, this.player.position, this.state === 'garage' ? 0.22 : 0.08, this.state === 'garage' && window.innerWidth > window.innerHeight ? 2.4 : 0);

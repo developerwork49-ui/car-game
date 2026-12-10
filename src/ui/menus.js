@@ -74,6 +74,7 @@ export class Menus {
           <button class="btn" data-a="garage">Garage</button>
           <button class="btn" data-a="settings">Settings</button>
           <button class="btn" data-a="reset">Recover car</button>
+          <button class="btn" data-a="photo">Photo mode</button>
         </div>
         <div class="pause-stats">
           <div class="stat"><b>${(st.distance / 1000).toFixed(1)} km</b><span>Driven</span></div>
@@ -98,6 +99,66 @@ export class Menus {
       g.resume();
     });
     this.on(scr, '[data-a=title]', () => g.toTitle());
+    this.on(scr, '[data-a=photo]', () => g.photoMode());
+  }
+
+  // ---------------- photo mode ----------------
+  photo() {
+    const g = this.game;
+    const scr = this.mount('photo', `
+      <div class="photo-ui">
+        <div class="seg">
+          <button class="btn small" data-h="6.6">Dawn</button>
+          <button class="btn small" data-h="12.5">Noon</button>
+          <button class="btn small" data-h="17.7">Sunset</button>
+          <button class="btn small" data-h="22">Night</button>
+          <button class="btn small" data-a="rain">Rain</button>
+        </div>
+        <div class="kicker photo-hint">Drag to orbit • pinch / scroll to zoom</div>
+        <button class="btn small primary" data-a="done">Done</button>
+      </div>`, 'clear photo');
+    this.on(scr, '[data-h]', (el) => { g.hour = Number(el.dataset.h); });
+    this.on(scr, '[data-a=rain]', () => {
+      const w = g.weather;
+      w.target = w.target > 0 ? 0 : 1;
+      w.timer = 300;
+    });
+    this.on(scr, '[data-a=done]', () => g.exitPhotoMode());
+    // Orbit controls on the whole screen.
+    const pts = new Map();
+    let pinch0 = 0;
+    let r0 = 0;
+    const o = g.rig.orbit;
+    scr.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.btn')) return;
+      scr.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        pinch0 = Math.hypot(a.x - b.x, a.y - b.y);
+        r0 = o.radius;
+      }
+    });
+    scr.addEventListener('pointermove', (e) => {
+      const prev = pts.get(e.pointerId);
+      if (!prev) return;
+      const cur = { x: e.clientX, y: e.clientY };
+      if (pts.size === 1) {
+        o.angle -= (cur.x - prev.x) * 0.008;
+        o.height = Math.max(0.4, Math.min(30, o.height + (cur.y - prev.y) * 0.03));
+      }
+      pts.set(e.pointerId, cur);
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        o.radius = Math.max(3.5, Math.min(40, r0 * pinch0 / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y))));
+      }
+    });
+    const up = (e) => pts.delete(e.pointerId);
+    scr.addEventListener('pointerup', up);
+    scr.addEventListener('pointercancel', up);
+    scr.addEventListener('wheel', (e) => {
+      o.radius = Math.max(3.5, Math.min(40, o.radius * (e.deltaY > 0 ? 1.1 : 0.9)));
+    }, { passive: true });
   }
 
   // ---------------- jobs ----------------
