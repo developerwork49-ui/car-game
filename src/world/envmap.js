@@ -35,8 +35,9 @@ export class EnvMapper {
     g.addColorStop(0, hex(sky, 1.1));
     g.addColorStop(0.45, hex(hor, 1.05));
     g.addColorStop(0.5, hex(hor, 0.55));
-    g.addColorStop(0.56, hex(new THREE.Color(0x3a3a3c), 1 - night * 0.8));
-    g.addColorStop(1, hex(new THREE.Color(0x1a1a1c), 1 - night * 0.8));
+    // Lower hemisphere: sunlit street and sidewalks, not a black void.
+    g.addColorStop(0.53, hex(hor.clone().lerp(new THREE.Color(0x8a8680), 0.6), 0.95 - night * 0.75));
+    g.addColorStop(1, hex(new THREE.Color(0x5a5856), 1 - night * 0.8));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 64);
     // Building silhouettes along the horizon give paint a city reflection.

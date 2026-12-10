@@ -262,8 +262,8 @@ export function wheelGeometry(R, width, detailed = true, seg = 10) {
 // ---------------- materials ----------------
 export function carMaterials(envMap) {
   return {
-    paint: new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.28, roughness: 0.32, envMap, envMapIntensity: 1.1 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x0b1118, metalness: 0.95, roughness: 0.06, envMap, envMapIntensity: 1.2 }),
+    paint: new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.32, roughness: 0.26, envMap, envMapIntensity: 1.45 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x1c2a36, metalness: 0.55, roughness: 0.06, envMap, envMapIntensity: 1.6 }),
     trim: new THREE.MeshLambertMaterial({ color: 0x15171a }),
     chrome: new THREE.MeshStandardMaterial({ color: 0xd8d8d8, metalness: 1, roughness: 0.25, envMap }),
     tire: new THREE.MeshLambertMaterial({ color: 0x161616 }),

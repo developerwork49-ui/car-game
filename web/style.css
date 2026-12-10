@@ -113,8 +113,8 @@ html, body {
 .gas { right: calc(18px + var(--safe-r)); width: 74px; height: 150px; }
 .brake { right: calc(104px + var(--safe-r)); width: 96px; height: 92px; }
 .brake.on { background: linear-gradient(180deg, rgba(255, 106, 92, 0.6), rgba(110, 30, 20, 0.8)); }
-.side-btns { right: calc(18px + var(--safe-r)); bottom: 182px; display: flex; flex-direction: column; gap: 10px; }
-.cbtn { width: 50px; height: 50px; border-radius: 50%; background: rgba(10, 12, 22, 0.55); border: 1px solid var(--line); color: var(--ink); font-size: 11px; font-weight: 800; letter-spacing: 0.06em; display: grid; place-items: center; }
+.side-btns { right: calc(104px + var(--safe-r)); bottom: 124px; display: flex; flex-direction: row; gap: 8px; }
+.cbtn { width: 46px; height: 46px; border-radius: 50%; background: rgba(10, 12, 22, 0.55); border: 1px solid var(--line); color: var(--ink); font-size: 11px; font-weight: 800; letter-spacing: 0.06em; display: grid; place-items: center; }
 .cbtn.on { background: rgba(255, 106, 92, 0.6); }
 .hb { right: calc(214px + var(--safe-r)); bottom: 26px; width: 58px; height: 58px; }
 .start-btn { left: 50%; top: 52%; transform: translate(-50%, -50%); width: 130px; height: 130px; border-radius: 50%; display: grid; place-items: center; text-align: center; font-weight: 800; letter-spacing: 0.12em; font-size: 13px; color: #fff;
@@ -198,5 +198,7 @@ input[type=range] { width: 160px; accent-color: var(--accent); }
   .gas { height: 124px; }
   .brake { height: 80px; }
   .speedo { transform: translateX(-50%) scale(0.85); transform-origin: bottom center; }
+  .side-btns { bottom: 108px; }
+  .cbtn { width: 42px; height: 42px; font-size: 10px; }
   .banner { bottom: 128px; font-size: 24px; }
 }

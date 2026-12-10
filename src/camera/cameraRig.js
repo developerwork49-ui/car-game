@@ -133,12 +133,15 @@ export class CameraRig {
   }
 
   // Slow orbit around a point (title/garage).
-  updateOrbit(dt, target, speed = 0.12) {
+  updateOrbit(dt, target, speed = 0.12, shift = 0) {
     const o = this.orbit;
     o.angle += dt * speed;
     o.target.lerp(target, 1 - Math.exp(-dt * 4));
     this.camera.position.set(o.target.x + Math.sin(o.angle) * o.radius, o.target.y + o.height, o.target.z + Math.cos(o.angle) * o.radius);
-    this.camera.lookAt(o.target.x, o.target.y + 0.7, o.target.z);
+    // Optional sideways shift keeps the subject clear of a left-hand UI panel.
+    const rx = Math.cos(o.angle);
+    const rz = -Math.sin(o.angle);
+    this.camera.lookAt(o.target.x - rx * shift, o.target.y + 0.7, o.target.z - rz * shift);
     if (this.camera.fov !== 45) {
       this.camera.fov = 45;
       this.camera.updateProjectionMatrix();

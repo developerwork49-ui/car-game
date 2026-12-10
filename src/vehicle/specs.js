@@ -75,7 +75,7 @@ export const CARS = [
     grip: 0.98, drag: 0.42, roll: 16, brake: 15000, downforce: 0.2,
     steerLock: 0.6, steerSpeed: 3.0,
     sound: { cyl: 8, pitch: 0.82, rough: 0.7, bass: 1.0, whine: 0.0, pop: 0.6 },
-    colors: [0x111111, 0xc22a2a, 0x2a5fc2, 0xe8a33d, 0xe8e6e1],
+    colors: [0xc22a2a, 0x111111, 0x2a5fc2, 0xe8a33d, 0xe8e6e1],
   },
   {
     id: 'vesper',

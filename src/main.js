@@ -364,12 +364,19 @@ class Game {
   // ---------------- garage ----------------
   openGarage(from) {
     this.garageFrom = from;
+    // Showroom: Meridian Plaza, an open square with the fountain behind.
+    const p = this.player.physics;
+    this.garageReturn = { x: p.x, z: p.z, yaw: p.yaw, engineOn: p.engineOn };
+    this.player.teleport(-30, -60, Math.PI * 0.75);
+    this.player.groundY = 0.15;
+    this.player.updateVisuals(0);
+    this.rig.orbit.target.copy(this.player.position);
     this.state = 'garage';
     this.hud.show(false);
     this.touch.show(false);
     this.startBtn.classList.add('hidden');
-    this.rig.orbit.radius = 7.2;
-    this.rig.orbit.height = 1.9;
+    this.rig.orbit.radius = 7.6;
+    this.rig.orbit.height = 1.8;
     const idx = Math.max(0, CARS.findIndex((c) => c.id === this.save.car));
     this.menus.garage(idx, from);
   }
@@ -403,6 +410,15 @@ class Game {
   closeGarage(from) {
     const spec = CAR_BY_ID[this.save.car];
     this.previewCar(spec, spec.colors[this.save.colors[spec.id] || 0]);
+    const r = this.garageReturn;
+    if (r) {
+      this.player.teleport(r.x, r.z, r.yaw);
+      this.player.physics.engineOn = r.engineOn;
+      this.player.groundY = this.world.ground.heightAt(r.x, r.z);
+      this.player.updateVisuals(0);
+      this.rig.snap(this.player);
+      this.garageReturn = null;
+    }
     if (this.audio.ready && (!this.audio.engine || this.audio.engine.spec !== spec)) this.audio.setEngine(spec);
     if (from === 'title') {
       this.state = 'title';
@@ -593,7 +609,7 @@ class Game {
       // Idle world: traffic keeps flowing while the camera orbits the car.
       this.traffic.update(dt, p, null);
       this.peds.update(dt, p);
-      if (!this.freezeCam) this.rig.updateOrbit(dt, this.player.position, this.state === 'garage' ? 0.25 : 0.08);
+      if (!this.freezeCam) this.rig.updateOrbit(dt, this.player.position, this.state === 'garage' ? 0.22 : 0.08, this.state === 'garage' && window.innerWidth > window.innerHeight ? 2.4 : 0);
       this.player.updateVisuals(dt);
     }
     if (live) {
