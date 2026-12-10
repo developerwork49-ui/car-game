@@ -4,6 +4,8 @@ import { JOB_TYPES } from '../gameplay/jobs.js';
 import { POSTCARDS } from '../gameplay/discovery.js';
 import { QUALITY } from '../config.js';
 
+const REWARD_NOTE = { taxi: '+ tips', delivery: '+ time bonus', parking: '+ medal bonus', sprint: '+ medal bonus' };
+
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class Menus {
@@ -193,7 +195,7 @@ export class Menus {
         <div class="type" style="color:${t.color}">${t.label}</div>
         <div class="tt">${esc(o.title)}</div>
         <div class="dd">${esc(o.desc)}<br><span style="opacity:.7">${Math.round(d)} m away</span></div>
-        <div class="pp">$${o.pay.toLocaleString('en-US')}${o.kind === 'sprint' ? '+' : '+ tips'}</div>
+        <div class="pp">$${o.pay.toLocaleString('en-US')}<span style="font-size:11px;font-weight:600;opacity:.75"> ${REWARD_NOTE[o.kind]}</span></div>
         <button class="btn small primary" data-i="${i}">Set GPS</button>
       </div>`;
     }).join('');
