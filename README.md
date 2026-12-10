@@ -8,12 +8,12 @@ An original open-world driving game for Android phones. You drive freely through
 
 | | |
 |---|---|
-| **City** | About 1.6 × 1.1 km of procedurally generated city in nine districts: Downtown towers, Midtown, the Hillcrest and Eastside neighbourhoods, Greenway Park, the Foundry District, Old Harbor with container yards and gantry cranes, the Sunset Strip and Sunset Beach. A full day–night cycle covers sunrise, noon, golden hour and a night of lit windows, streetlights and headlights. |
-| **Living world** | AI traffic that keeps its lane, obeys the 103 signalised intersections, follows the car ahead and honks when you block it. Pedestrians walk the sidewalks and leap clear of reckless drivers, so nobody ever gets hurt. Birds and gulls by day, crickets at night, waves at the beach. |
+| **City** | About 1.6 × 1.1 km of procedurally generated city in nine districts: Downtown towers, Midtown, the Hillcrest and Eastside neighbourhoods, Greenway Park, the Foundry District, Old Harbor with container yards and gantry cranes, the Sunset Strip and Sunset Beach. A full day–night cycle covers sunrise, noon, golden hour and a night of lit windows, streetlights and headlights. Rain showers bring wet roads and thunder. Landmarks include a Ferris wheel on the beach, a "SOLACE BAY" sign on the hills and a lighthouse across the bay. |
+| **Living world** | AI traffic that keeps its lane, obeys the 103 signalised intersections, follows the car ahead and honks when you block it. Pedestrians walk the sidewalks and leap clear of reckless drivers, so nobody ever gets hurt. Gulls, sailboats, a harbour ferry and passing planes. Birdsong by day, crickets at night, waves at the beach. |
 | **Driving** | A real vehicle-dynamics model: non-linear tyre curves, weight transfer, traction-limited drive, automatic gearbox with clutch slip, ABS, handbrake slides and precise low-speed parking. Curbs, grass and sand each change grip and give a bump. |
 | **Six cars** | Pip (hatch, FWD), Marlin (sedan), Ridgeback (pickup, AWD), Bruiser (muscle V8), Vesper GT (flat-six sports car) and Volt S (electric). Each has its own engine sound synthesised from a cylinder-firing model, plus its own torque, gearing and grip. |
 | **Jobs** | Taxi fares with a passenger comfort meter and comments, Parcel Rush deliveries against the clock, Precision Parking in packed lots, and Street Sprints with medals. |
-| **Free roam** | 12 postcard spots to discover, plus drift and near-miss rewards. A garage lets you buy cars and pick paint colours. |
+| **Free roam** | 12 postcard spots to discover, 6 speed traps with personal records, plus drift and near-miss rewards. A garage lets you buy cars and pick paint colours. Photo mode adds an orbit camera with time-of-day and weather controls. |
 | **Presentation** | Rotating minimap with GPS routing, a full city map with tap-to-set waypoints, push-button engine start, a draggable steering wheel or buttons or tilt, four camera modes and a two-station generative in-car radio. |
 
 ## Controls
@@ -36,6 +36,8 @@ An original open-world driving game for Android phones. You drive freely through
 | T | Recover the car |
 | Esc | Pause |
 | Enter | Start the engine |
+
+See [docs/DESIGN.md](docs/DESIGN.md) for the design rationale, the performance budget and the roadmap.
 
 ## Architecture
 
