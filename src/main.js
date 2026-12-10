@@ -26,7 +26,7 @@ import { AudioSystem } from './audio/audio.js';
 import { Radio } from './audio/radio.js';
 import { Jobs, JOB_TYPES } from './gameplay/jobs.js';
 import { findRoute } from './gameplay/route.js';
-import { Discovery, Style, SpeedTraps, SPEED_TRAPS } from './gameplay/discovery.js';
+import { Discovery, Style, SpeedTraps, SPEED_TRAPS, POSTCARDS } from './gameplay/discovery.js';
 import { Marker, BayMarker } from './gameplay/markers.js';
 import { MapRenderer } from './ui/minimap.js';
 import { Hud } from './ui/hud.js';
@@ -150,7 +150,7 @@ class Game {
         this.hud.onPause(() => this.pause());
         this.hud.onMinimap(() => {
           this.pause(false);
-          this.menus.map();
+          this.menus.map('hud');
         });
         this.touch = new TouchControls(ui, this.input, {
           horn: (on) => this.audio.horn(on),
@@ -769,7 +769,7 @@ class Game {
     if (i.hit('KeyT')) this.recoverCar();
     if (i.hit('KeyM')) {
       this.pause(false);
-      this.menus.map();
+      this.menus.map('hud');
     }
     if (i.hit('KeyJ')) {
       this.pause(false);
@@ -862,12 +862,13 @@ class Game {
       }
       const pc = this.discovery.check(p.x, p.z);
       if (pc) {
+        // Non-blocking: a card slides in; the album lives in the pause menu.
         const reward = 300;
         this.save.cash += reward;
         this.audio.ui('postcard');
+        this.haptic(40);
         this.persist();
-        this.modal();
-        this.menus.postcard(pc, reward);
+        this.hud.postcard(pc.name, reward, this.discovery.count, POSTCARDS.length);
       }
       this.save.stats.distance += p.speed * dt;
       this.save.stats.topSpeed = Math.max(this.save.stats.topSpeed, p.speed);
@@ -877,6 +878,19 @@ class Game {
     const surface = SURF_NAMES[player.surfaceType];
     this.effects.carEffects(player, dt, surface);
     this.audio.updateEngine(p, dt);
+    // Gear-change punch: tiny camera kick + haptic tick.
+    if (p.shiftEvent > 0 && p.throttleOut > 0.5) {
+      this.rig.addShake(0.07);
+      this.haptic(12);
+    }
+    // Speed vignette: edges close in a little at high speed.
+    const vig = Math.min(1, Math.max(0, (p.speed - 25) / 35));
+    if (Math.abs(vig - (this.vigLevel || 0)) > 0.02) {
+      this.vigLevel = vig;
+      this.vignetteEl = this.vignetteEl || document.getElementById('vignette');
+      this.vignetteEl.style.opacity = String(1 + vig * 0.0);
+      this.vignetteEl.style.background = `radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) ${55 - vig * 15}%, rgba(0,0,0,${0.38 + vig * 0.22}) 100%)`;
+    }
     // Backfire flash from the exhaust on hard upshifts (sporty engines only).
     if (p.shiftEvent > 0 && player.spec.sound.pop > 0.3 && p.throttleOut > 0.7) {
       const ex = player.model.parts.exhaust;

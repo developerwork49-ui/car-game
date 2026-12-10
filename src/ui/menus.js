@@ -75,6 +75,7 @@ export class Menus {
           <button class="btn" data-a="settings">Settings</button>
           <button class="btn" data-a="reset">Recover car</button>
           <button class="btn" data-a="photo">Photo mode</button>
+          <button class="btn" data-a="album">Postcards</button>
         </div>
         <div class="pause-stats">
           <div class="stat"><b>${(st.distance / 1000).toFixed(1)} km</b><span>Driven</span></div>
@@ -100,6 +101,24 @@ export class Menus {
     });
     this.on(scr, '[data-a=title]', () => g.toTitle());
     this.on(scr, '[data-a=photo]', () => g.photoMode());
+    this.on(scr, '[data-a=album]', () => this.album());
+  }
+
+  // ---------------- postcard album ----------------
+  album() {
+    const g = this.game;
+    const found = g.discovery.found;
+    const cards = POSTCARDS.map((p) => (found.has(p.id)
+      ? `<div class="pc found"><b>${esc(p.name)}</b>${esc(p.text)}</div>`
+      : `<div class="pc"><b>? ? ?</b>Somewhere ${p.z < -660 ? 'up in the hills' : p.z > 250 ? 'by the water' : p.x < -400 ? 'out west' : p.x > 400 ? 'out east' : 'in the city'}. Look for the ? on the map.</div>`)).join('');
+    const scr = this.mount('album', `
+      <div class="panel glass">
+        <div class="kicker">${found.size} of ${POSTCARDS.length} discovered</div>
+        <h2>Postcards from Solace Bay</h2>
+        <div class="album">${cards}</div>
+        <div style="margin-top:14px;text-align:right"><button class="btn small" data-a="back">Back</button></div>
+      </div>`);
+    this.on(scr, '[data-a=back]', () => this.pause());
   }
 
   // ---------------- photo mode ----------------
@@ -204,7 +223,7 @@ export class Menus {
   }
 
   // ---------------- map ----------------
-  map() {
+  map(from = 'pause') {
     const g = this.game;
     const scr = this.mount('map', `
       <div class="map-wrap">
@@ -282,7 +301,7 @@ export class Menus {
       view.zoom = Math.min(view.max, Math.max(view.min, view.zoom * (e.deltaY < 0 ? 1.15 : 0.87)));
       draw();
     }, { passive: false });
-    this.on(scr, '[data-a=back]', () => (g.state === 'paused' ? this.pause() : g.resume()));
+    this.on(scr, '[data-a=back]', () => (from === 'hud' ? g.resume() : this.pause()));
   }
 
   // ---------------- garage ----------------

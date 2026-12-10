@@ -25,6 +25,7 @@ export class Hud {
       <div id="toasts"></div>
       <div class="banner"><small></small><span></span></div>
       <div class="radio-tag"></div>
+      <div class="pc-card"><div class="pc-k">Postcard discovered</div><div class="pc-n"></div><div class="pc-r"></div></div>
       <div class="speedo">
         <svg viewBox="0 0 190 112">
           <path d="M 15 100 A 80 80 0 0 1 175 100" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="8" stroke-linecap="round"/>
@@ -41,7 +42,7 @@ export class Hud {
       mini: q('#minimap'), name: q('.st-name'), district: q('.st-district'), cash: q('.cash'), clock: q('.clock'),
       job: q('.job'), jobLabel: q('.job .label'), jobMeta: q('.job .meta'), arrow: q('.arrow'), speech: q('.speech'),
       drift: q('.drift'), toasts: q('#toasts'), banner: q('.banner'), bannerKicker: q('.banner small'), bannerText: q('.banner span'),
-      radio: q('.radio-tag'), rpm: q('.rpm'), gear: q('.gear'), num: q('.num'), unit: q('.unit'), pause: q('[data-act=pause]'),
+      radio: q('.radio-tag'), pcCard: q('.pc-card'), pcName: q('.pc-n'), pcReward: q('.pc-r'), rpm: q('.rpm'), gear: q('.gear'), num: q('.num'), unit: q('.unit'), pause: q('[data-act=pause]'),
     };
     this.miniCtx = this.$.mini.getContext('2d');
     this.lastCash = null;
@@ -107,6 +108,14 @@ export class Hud {
     this.$.speech.innerHTML = `<b>${who}:</b> ${text}`;
     this.$.speech.classList.add('show');
     this.speechTimer = 3.5;
+  }
+
+  postcard(name, reward, count, total) {
+    this.$.pcName.textContent = name;
+    this.$.pcReward.textContent = `+$${reward}  \u2022  ${count} of ${total}`;
+    this.$.pcCard.classList.add('show');
+    clearTimeout(this.pcT);
+    this.pcT = setTimeout(() => this.$.pcCard.classList.remove('show'), 5200);
   }
 
   radio(name) {
