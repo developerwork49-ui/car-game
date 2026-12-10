@@ -74,12 +74,13 @@ export function buildRidge(quality) {
     const f1 = [o.x + Math.cos(a1) * (R + 3), o.y - 4, o.z + Math.sin(a1) * (R + 3)];
     skirt.quad(e1, e0, f0, f1, [Math.cos(a0), 0.3, Math.sin(a0)], earth);
   }
-  const aMat = Weather.wetMaterial(new THREE.MeshLambertMaterial({ map: asphaltTexture(), vertexColors: true }));
+  const aMat = new THREE.MeshLambertMaterial({ map: asphaltTexture(), vertexColors: true });
   const mMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const sMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const rMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   for (const [b, m] of [[road, aMat], [marks, mMat], [skirt, sMat], [rail, rMat]]) {
     const mesh = new THREE.Mesh(b.build(), m);
+    if (m === aMat) group.add(Weather.wetOverlay(mesh.geometry));
     mesh.receiveShadow = quality.shadows;
     mesh.matrixAutoUpdate = false;
     mesh.userData.cull = 1.4;

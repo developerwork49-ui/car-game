@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { shared } from './environment.js';
 
 export class Weather {
+  static overlays = [];
+
   constructor(scene, quality, rng) {
     this.rng = rng;
     this.rain = 0;
@@ -14,20 +16,24 @@ export class Weather {
     this.thunderTimer = 0;
     this.events = [];
     const count = quality.label === 'Low' ? 700 : quality.label === 'Medium' ? 1400 : 2200;
-    const base = new THREE.PlaneGeometry(0.05, 1.1);
-    const geo = new THREE.InstancedBufferGeometry();
-    geo.index = base.index;
-    geo.setAttribute('position', base.attributes.position);
-    geo.setAttribute('uv', base.attributes.uv);
-    const offs = new Float32Array(count * 4);
+    // Plain (non-instanced) geometry: one quad per drop, each vertex carrying
+    // the drop's random offsets. Avoids instanced-attribute state entirely.
+    const pos = new Float32Array(count * 4 * 3);
+    const offs = new Float32Array(count * 4 * 4);
+    const idx = new Uint32Array(count * 6);
+    const corners = [[-0.025, -0.55], [0.025, -0.55], [0.025, 0.55], [-0.025, 0.55]];
     for (let i = 0; i < count; i++) {
-      offs[i * 4] = rng.float(0, 1);
-      offs[i * 4 + 1] = rng.float(0, 1);
-      offs[i * 4 + 2] = rng.float(0, 1);
-      offs[i * 4 + 3] = rng.float(0.7, 1.3);
+      const o = [rng.float(0, 1), rng.float(0, 1), rng.float(0, 1), rng.float(0.7, 1.3)];
+      for (let k = 0; k < 4; k++) {
+        pos.set([corners[k][0], corners[k][1], i / count], (i * 4 + k) * 3);
+        offs.set(o, (i * 4 + k) * 4);
+      }
+      idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     }
-    geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(offs, 4));
-    geo.instanceCount = count;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aOff', new THREE.BufferAttribute(offs, 4));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
     this.uniforms = {
       uTime: shared.uTime,
       uRain: shared.uRain,
@@ -53,7 +59,8 @@ export class Weather {
           vec3 toCam = normalize(vec3(uCam.x - w.x, 0.0, uCam.z - w.z) + 1e-4);
           vec3 side = vec3(-toCam.z, 0.0, toCam.x);
           vec3 v = w + side * position.x + vec3(uVel.x * 0.04, 1.0, uVel.y * 0.04) * position.y * 1.4;
-          vA = uRain * smoothstep(36.0, 4.0, length(rel)) * step(float(gl_InstanceID) / 2200.0, uRain + 0.05);
+          // position.z holds the drop's index fraction: fewer drops in light rain.
+          vA = uRain * smoothstep(36.0, 4.0, length(rel)) * step(position.z, uRain + 0.05);
           gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0);
         }`,
       fragmentShader: /* glsl */ `
@@ -68,28 +75,50 @@ export class Weather {
     scene.add(this.mesh);
   }
 
-  // Make the asphalt look wet: darker diffuse + Fresnel sky reflection.
-  static wetMaterial(mat) {
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uRain = shared.uRain;
-      sh.uniforms.uSkyColor = shared.uSkyColor;
-      sh.uniforms.uHorizon = shared.uHorizon;
-      sh.uniforms.uNight = shared.uNight;
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vWPosW;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPosW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uRain; uniform vec3 uSkyColor; uniform vec3 uHorizon; uniform float uNight; varying vec3 vWPosW;')
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          if (uRain > 0.01) {
-            vec3 V = normalize(cameraPosition - vWPosW);
-            float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
-            diffuseColor.rgb *= 1.0 - 0.45 * uRain;
-            totalEmissiveRadiance += mix(uHorizon, uSkyColor, 0.3) * fres * 0.55 * uRain * (1.0 - uNight * 0.6);
-          }`);
-    };
-    mat.customProgramCacheKey = () => 'wet-v1';
-    return mat;
+  // Wet roads: a transparent overlay that re-draws the road geometry with a
+  // darkening tint plus a Fresnel sky reflection. Kept separate from the
+  // asphalt's own material (stock Lambert) for robustness across GPUs.
+  static wetOverlay(geometry) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uRain: shared.uRain, uSkyColor: shared.uSkyColor, uHorizon: shared.uHorizon, uNight: shared.uNight,
+        uFogColor: shared.uFogColor, uFogNear: shared.uFogNear, uFogFar: shared.uFogFar,
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vW;
+        void main() {
+          vec4 w = modelMatrix * vec4(position, 1.0);
+          vW = w.xyz;
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uRain; uniform vec3 uSkyColor; uniform vec3 uHorizon; uniform float uNight;
+        uniform vec3 uFogColor; uniform float uFogNear; uniform float uFogFar;
+        varying vec3 vW;
+        void main() {
+          vec3 V = normalize(cameraPosition - vW);
+          float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
+          vec3 refl = mix(uHorizon, uSkyColor, 0.3) * (1.0 - uNight * 0.6);
+          vec3 col = mix(vec3(0.02, 0.025, 0.03), refl, fres);
+          float a = uRain * (0.32 + 0.45 * fres);
+          float f = smoothstep(uFogNear, uFogFar, length(cameraPosition - vW));
+          col = mix(col, uFogColor, f);
+          a *= 1.0 - 0.8 * f;
+          gl_FragColor = vec4(col, a);
+          #include <colorspace_fragment>
+        }`,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.visible = false;
+    mesh.renderOrder = 1;
+    mesh.matrixAutoUpdate = false;
+    Weather.overlays.push(mesh);
+    return mesh;
   }
 
   setEnabled(on) {
@@ -113,6 +142,7 @@ export class Weather {
     const rate = this.target > this.rain ? 0.05 : 0.08;
     this.rain += Math.sign(this.target - this.rain) * Math.min(Math.abs(this.target - this.rain), rate * dt);
     this.mesh.visible = this.rain > 0.02;
+    for (const o of Weather.overlays) o.visible = this.rain > 0.01;
     this.uniforms.uCam.value.copy(camera.position);
     this.uniforms.uVel.value.set(-(carVel?.x || 0), -(carVel?.z || 0));
     const night = shared.uNight.value;

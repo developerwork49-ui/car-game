@@ -226,7 +226,7 @@ export function buildRoads(layout, quality, plan) {
   pave.rectXZ(WEST_SHORE_X, rz1 + SIDEWALK, XS[3] - 20, SHORE_Z, 0.02, [0.62, 0.62, 0.62], 1 / 3);
   pave.rectXZ(WEST_SHORE_X, BOUNDS.north, rx0 - SIDEWALK, rz1 + SIDEWALK, 0.02, [0.62, 0.62, 0.62], 1 / 3);
 
-  const aMat = Weather.wetMaterial(new THREE.MeshLambertMaterial({ map: asphaltTexture(), vertexColors: true }));
+  const aMat = new THREE.MeshLambertMaterial({ map: asphaltTexture(), vertexColors: true });
   const mMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const pMat = new THREE.MeshLambertMaterial({ map: paverTexture(), vertexColors: true });
   const lMat = new THREE.MeshLambertMaterial({ map: grassTexture(), vertexColors: true });
@@ -241,5 +241,6 @@ export function buildRoads(layout, quality, plan) {
     m.matrixAutoUpdate = false;
     group.add(m);
   }
+  group.add(Weather.wetOverlay(meshes[0].geometry));
   return group;
 }

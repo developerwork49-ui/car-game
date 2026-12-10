@@ -21,7 +21,7 @@ const browser = await chromium.launch({
 const mobile = !!process.env.MOBILE;
 const page = await browser.newPage(mobile
   ? { viewport: { width: 800, height: 380 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36' }
-  : { viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+  : { viewport: { width: Number((process.env.VIEW || '960x540').split('x')[0]), height: Number((process.env.VIEW || '960x540').split('x')[1]) }, deviceScaleFactor: 1 });
 const errors = [];
 page.on('console', (m) => {
   if (m.type() === 'error' || m.type() === 'warning') errors.push(`[${m.type()}] ${m.text()}`);
@@ -53,7 +53,8 @@ for (const step of scenario) {
   }
   if (step.wait) await page.waitForTimeout(step.wait);
   if (step.shot) {
-    await page.screenshot({ path: join(outDir, `${step.shot}.png`), timeout: 90000 });
+    const jpg = step.shot.endsWith('.jpg');
+    await page.screenshot({ path: join(outDir, jpg ? step.shot : `${step.shot}.png`), timeout: 120000, ...(jpg ? { type: 'jpeg', quality: 82 } : {}) });
     console.log('shot', step.shot);
   }
 }
