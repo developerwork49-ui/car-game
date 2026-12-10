@@ -119,6 +119,31 @@ function craneGeometry() {
   ]);
 }
 
+// Vegetation material with wind sway (vertex shader): bend grows with height,
+// phase varies per instance so trees don't move in lockstep.
+function swayMaterial(opts, strength) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...opts });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = shared.uTime;
+    sh.uniforms.uRain = shared.uRain;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uRain;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+        #else
+          vec3 ip = vec3(0.0);
+        #endif
+        float hgt = max(position.y - 1.0, 0.0);
+        float wind = (1.0 + uRain * 1.5) * ${strength.toFixed(3)};
+        float ph = uTime * 1.3 + ip.x * 0.07 + ip.z * 0.05;
+        transformed.x += sin(ph) * hgt * hgt * wind;
+        transformed.z += cos(ph * 0.8 + 1.3) * hgt * hgt * wind * 0.6;`);
+  };
+  mat.customProgramCacheKey = () => `sway-${strength}-${opts.side || 0}`;
+  return mat;
+}
+
 // Distribute instances into spatial chunks so off-screen ones are culled.
 function instanced(geometry, material, items, place, opts = {}) {
   const group = new THREE.Group();
@@ -216,9 +241,10 @@ export function buildProps(plan, quality) {
 
   // Trees (two species) with per-instance colour variation.
   const rng = new RNG(42);
+  const treeMat = swayMaterial({}, 0.0035);
   for (const kind of [0, 1]) {
     const list = props.trees.filter((t) => t.kind === kind);
-    group.add(instanced(treeGeometry(kind), lit, list, (it, p, e, s, col) => {
+    group.add(instanced(treeGeometry(kind), treeMat, list, (it, p, e, s, col) => {
       p.set(it.x, CURB_H, it.z);
       e.set(0, rng.float(0, Math.PI * 2), 0);
       s.setScalar(it.s);
@@ -227,7 +253,7 @@ export function buildProps(plan, quality) {
       return { color: true };
     }, { castShadow: shadow }));
   }
-  const palmMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const palmMat = swayMaterial({ side: THREE.DoubleSide }, 0.0026);
   group.add(instanced(palmGeometry(), palmMat, props.palms, (it, p, e, s, col) => {
     p.set(it.x, CURB_H, it.z);
     e.set(0, rng.float(0, Math.PI * 2), 0);

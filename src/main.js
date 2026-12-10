@@ -778,6 +778,13 @@ class Game {
         if (e.type === 'rainStart' && this.state === 'drive') this.hud.toast('Rain rolling in. Roads are slippery', 'info');
       }
       this.life.update(dt, this.env.night, this.player.position);
+      // The ferry sounds its horn now and then.
+      this.hornTimer = (this.hornTimer ?? 40) - dt;
+      if (this.hornTimer <= 0 && this.state === 'drive') {
+        this.hornTimer = 70 + Math.random() * 60;
+        const fp = this.life.ferry.position;
+        this.audio.shipHorn(Math.hypot(fp.x - p.x, fp.z - p.z));
+      }
       this.signals.update(this.traffic.time);
       this.traffic.render(this.env.night);
       this.peds.render();

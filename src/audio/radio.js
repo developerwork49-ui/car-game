@@ -21,6 +21,19 @@ const STATIONS = [
     crackle: 0,
   },
   {
+    name: 'COAST CLASSICS',
+    bpm: 112,
+    swing: 0.08,
+    progressions: [
+      [[48, 'M7'], [57, 'm7'], [50, 'm7'], [55, '7']],
+      [[53, 'M7'], [55, '7'], [52, 'm7'], [57, 'm7']],
+    ],
+    pad: 'square',
+    lead: 'triangle',
+    crackle: 0,
+    funk: true,
+  },
+  {
     name: 'BAYSIDE LO',
     bpm: 78,
     swing: 0.16,
@@ -125,13 +138,20 @@ export class Radio {
       const [root, q] = this.prog[bar];
       const chord = CHORDS[q];
       if (s === 0) this.pad(t, root, chord, sixteenth * 16);
-      if (s % 4 === 0 || (st.bpm > 90 && s % 4 === 2 && this.rng.chance(0.3))) this.bass(t, root - 12 + (s === 8 && this.rng.chance(0.4) ? 7 : 0), sixteenth * 3);
+      if (st.funk) {
+        // Syncopated octave bass.
+        const pat = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0];
+        if (pat[s]) this.bass(t, root - 12 + (s % 3 === 0 ? 12 : 0), sixteenth * 1.5);
+      } else if (s % 4 === 0 || (st.bpm > 90 && s % 4 === 2 && this.rng.chance(0.3))) this.bass(t, root - 12 + (s === 8 && this.rng.chance(0.4) ? 7 : 0), sixteenth * 3);
       // Drums.
       if (s === 0 || s === 8 || (s === 10 && this.rng.chance(0.4))) this.kick(t);
       if (s === 4 || s === 12) this.snare(t);
       if (s % 2 === 0 || (st.bpm > 90 && this.rng.chance(0.25))) this.hat(t, s % 4 === 2 ? 0.05 : 0.03);
       // Arpeggio / melody.
-      if (st.name === 'SOLACE FM') {
+      if (st.funk) {
+        // Chord stabs on the off-beats.
+        if (s === 2 || s === 6 || s === 10 || s === 14) for (const iv of chord) this.note(t, root + 12 + iv, sixteenth * 0.9, 'square', 0.018);
+      } else if (st.name === 'SOLACE FM') {
         if (s % 2 === 0) {
           const n = root + 12 + chord[(s / 2) % chord.length] + (s >= 8 ? 12 : 0);
           this.note(t, n, sixteenth * 1.5, st.lead, 0.035);

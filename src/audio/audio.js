@@ -562,6 +562,32 @@ export class AudioSystem {
     if (this.engine) this.engine.out.gain.setTargetAtTime(0, t, 0.15);
   }
 
+  // Deep two-note ship horn, attenuated by distance.
+  shipHorn(dist) {
+    if (!this.ready) return;
+    const vol = Math.max(0, 1 - dist / 900) * 0.22;
+    if (vol < 0.01) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 500;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.25);
+    g.gain.setValueAtTime(vol, t + 2.2);
+    g.gain.linearRampToValueAtTime(0.0001, t + 3.0);
+    for (const fr of [73, 110]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = fr;
+      o.connect(f);
+      o.start(t);
+      o.stop(t + 3.1);
+    }
+    f.connect(g).connect(this.sfxBus);
+  }
+
   setRain(v) {
     if (!this.ready) return;
     this.rainNoise.g.gain.setTargetAtTime(v * 0.09, this.ctx.currentTime, 0.5);
