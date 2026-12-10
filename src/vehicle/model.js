@@ -198,6 +198,25 @@ export function buildCarParts(bodyName, dims, opts = {}) {
   }
   // Plates.
   chrome.push(boxAt(0.5, 0.12, 0.02, 0, b.clearance * H + 0.3, tailZ + 0.0));
+  if (!lod) {
+    // Front plate.
+    chrome.push(boxAt(0.46, 0.11, 0.02, 0, b.clearance * H + 0.22, noseZ - 0.04));
+    for (const sx of [-1, 1]) {
+      const sideX = sx * (W / 2 + 0.006);
+      // Chrome beltline strip under the side windows.
+      const f0 = b.wsF * L - 0.05;
+      const f1 = (b.bed ? b.rwR : b.rwR) * L + 0.05;
+      chrome.push(boxAt(0.012, 0.025, f0 - f1, sideX, beltY - 0.035, -(f0 + f1) / 2));
+      // Door seams (front door leading edge, B-pillar line, rear door / quarter).
+      const sill = b.clearance * H + 0.09;
+      const seamH = beltY - 0.06 - sill;
+      const seams = L > 4.2 && bodyName !== 'coupe' && bodyName !== 'muscle' ? [b.wsF * L - 0.15, midF, b.rwR * L + 0.12] : [b.wsF * L - 0.15, b.rwR * L + 0.25];
+      for (const f of seams) trim.push(boxAt(0.01, seamH, 0.02, sideX, sill + seamH / 2, -f));
+      // Door handles.
+      const handles = seams.length === 3 ? [midF + 0.25, b.rwR * L + 0.45] : [(b.wsF * L + b.rwR * L) / 2 - 0.2];
+      for (const f of handles) chrome.push(boxAt(0.03, 0.035, 0.16, sideX + sx * 0.012, beltY - 0.14, -f));
+    }
+  }
   // Exhaust.
   if (!opts.electric) {
     const ex = new THREE.CylinderGeometry(0.045, 0.045, 0.2, 8);

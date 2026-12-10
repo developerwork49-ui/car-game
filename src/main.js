@@ -721,7 +721,7 @@ class Game {
       this.audio.quiet();
       this.traffic.update(dt, p, null);
       this.peds.update(dt, p);
-      if (!this.freezeCam) this.rig.updateOrbit(dt, this.player.position, this.state === 'garage' ? 0.22 : 0.08, this.state === 'garage' && window.innerWidth > window.innerHeight ? 2.4 : 0);
+      if (!this.freezeCam) this.rig.updateOrbit(dt, this.player.position, this.state === 'garage' ? 0.22 : 0.08, this.state === 'garage' && window.innerWidth > window.innerHeight ? 1.5 : 0);
       this.player.updateVisuals(dt);
     }
     if (live) {
@@ -877,6 +877,19 @@ class Game {
     const surface = SURF_NAMES[player.surfaceType];
     this.effects.carEffects(player, dt, surface);
     this.audio.updateEngine(p, dt);
+    // Backfire flash from the exhaust on hard upshifts (sporty engines only).
+    if (p.shiftEvent > 0 && player.spec.sound.pop > 0.3 && p.throttleOut > 0.7) {
+      const ex = player.model.parts.exhaust;
+      const fx = -Math.sin(p.yaw);
+      const fz = -Math.cos(p.yaw);
+      const rx = Math.cos(p.yaw);
+      const rz = -Math.sin(p.yaw);
+      const wx = p.x + rx * ex.x + fx * -ex.z;
+      const wz = p.z + rz * ex.x + fz * -ex.z;
+      for (let i = 0; i < 4; i++) {
+        this.effects.emit(wx - fx * 0.2, player.groundY + ex.y, wz - fz * 0.2, -fx * 3 + (Math.random() - 0.5), 0.2, -fz * 3 + (Math.random() - 0.5), 0.22, 0.18, [1.0, 0.55, 0.15], 0.9, 1.5);
+      }
+    }
     this.audio.updateWorld(dt, {
       speed: p.speed, skid: p.skid, surface, night: this.env.night,
       beachDist: Math.max(0, SHORE_Z - 40 - p.z), district: this.lastDistrict,

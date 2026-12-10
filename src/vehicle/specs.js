@@ -39,7 +39,7 @@ export const CARS = [
     grip: 1.05, drag: 0.36, roll: 15, brake: 15500, downforce: 0.4,
     steerLock: 0.58, steerSpeed: 3.0,
     sound: { cyl: 6, pitch: 0.9, rough: 0.15, bass: 0.5, whine: 0.0, pop: 0.05 },
-    colors: [0x1d2b3a, 0x7d8590, 0xf0f0f0, 0x6b1f2a, 0x2f4a3a],
+    colors: [0x9aa3ad, 0x1d2b3a, 0xf0f0f0, 0x6b1f2a, 0x2f4a3a],
   },
   {
     id: 'ridgeback',
