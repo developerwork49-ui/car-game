@@ -455,7 +455,10 @@ class Game {
     o.angle = p.yaw + Math.PI * 0.8;
     o.radius = 8;
     o.height = 2.2;
-    document.getElementById('vignette').classList.add('strong');
+    const vg = document.getElementById('vignette');
+    vg.style.background = '';
+    this.vigLevel = 0;
+    vg.classList.add('strong');
     this.menus.photo();
   }
 
@@ -888,7 +891,6 @@ class Game {
     if (Math.abs(vig - (this.vigLevel || 0)) > 0.02) {
       this.vigLevel = vig;
       this.vignetteEl = this.vignetteEl || document.getElementById('vignette');
-      this.vignetteEl.style.opacity = String(1 + vig * 0.0);
       this.vignetteEl.style.background = `radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) ${55 - vig * 15}%, rgba(0,0,0,${0.38 + vig * 0.22}) 100%)`;
     }
     // Backfire flash from the exhaust on hard upshifts (sporty engines only).
