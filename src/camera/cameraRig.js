@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, wrapAngle } from '../core/rng.js';
 
-export const CAM_MODES = ['chase', 'near', 'bumper', 'cinematic'];
+export const CAM_MODES = ['chase', 'near', 'cockpit', 'bumper', 'cinematic'];
 
 export class CameraRig {
   constructor(camera) {
@@ -71,6 +71,16 @@ export class CameraRig {
       }
       this.look.set(carPos.x + fx * 3.5, carPos.y + 1.15, carPos.z + fz * 3.5);
       fov = this.fovBase + clamp((speed - 10) * 0.35, 0, 18);
+    } else if (this.mode === 'cockpit') {
+      // Driver's eye, riding the suspension; looks back with the mirror key.
+      const it = car.model.interior;
+      car.model.body.updateMatrixWorld();
+      this.pos.copy(it.head);
+      car.model.body.localToWorld(this.pos);
+      this.tmp.set(it.head.x, it.head.y - 0.9, it.head.z + (this.lookBack ? 12 : -12));
+      car.model.body.localToWorld(this.tmp);
+      this.look.copy(this.tmp);
+      fov = 64 + clamp((speed - 10) * 0.22, 0, 10);
     } else if (this.mode === 'bumper') {
       const fy = -Math.sin(p.yaw + (this.lookBack ? Math.PI : 0));
       const fzz = -Math.cos(p.yaw + (this.lookBack ? Math.PI : 0));

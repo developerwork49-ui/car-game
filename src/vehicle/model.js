@@ -244,6 +244,7 @@ export function buildCarParts(bodyName, dims, opts = {}) {
     tailZ: tailZ + zOffset,
     noseZ: noseZ + zOffset,
     lightY,
+    cabin: { beltY, roofY, wsZ: -(b.wsF * L) + zOffset, roofFZ: -(b.roofF * L) + zOffset, roofRZ: -(b.roofR * L) + zOffset, width: W },
   };
 }
 
@@ -322,13 +323,107 @@ export function buildPlayerCar(spec, color, envMap) {
     root.add(pivot);
     wheels.push({ pivot, spin, front: w.front, baseY: w.y, side: w.side });
   }
+  // Interior (only shown in the cockpit camera).
+  const interior = buildInterior(parts.cabin, spec);
+  interior.group.visible = false;
+  body.add(interior.group);
+
   // Blob contact shadow (works even when shadow maps are off).
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(spec.dims.width * 1.25, spec.dims.length * 1.15), blobMaterial());
   blob.rotation.x = -Math.PI / 2;
   blob.position.set(0, 0.03, zOffset);
   blob.renderOrder = 1;
   root.add(blob);
-  return { root, body, wheels, mats, parts, zOffset };
+  return { root, body, wheels, mats, parts, zOffset, interior };
+}
+
+// Dashboard, instrument binnacle with a live needle, and a steering wheel.
+function buildInterior(cabin, spec) {
+  const group = new THREE.Group();
+  const dark = new THREE.MeshLambertMaterial({ color: 0x2b2d33, emissive: 0x0d0e11 });
+  const trimMat = new THREE.MeshLambertMaterial({ color: 0x3a3d45, emissive: 0x101116 });
+  // Headliner hides the painted roof's underside from inside.
+  const roofLen = cabin.roofRZ - cabin.roofFZ + 0.3;
+  const headliner = new THREE.Mesh(new THREE.BoxGeometry(cabin.width * 0.82, 0.02, roofLen), new THREE.MeshLambertMaterial({ color: 0x4a4740 }));
+  headliner.position.set(0, cabin.roofY - 0.085, (cabin.roofFZ + cabin.roofRZ) / 2);
+  group.add(headliner);
+  const W = cabin.width;
+  const driverX = -W * 0.22;
+  const dashZ = cabin.wsZ + 0.45;
+  const dashY = cabin.beltY + 0.02;
+  // Dashboard slab under the windscreen.
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(W * 0.92, 0.16, 0.6), dark);
+  dash.position.set(0, dashY, dashZ);
+  group.add(dash);
+  // Binnacle hood over the gauges.
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.22), trimMat);
+  hood.position.set(driverX, dashY + 0.13, dashZ + 0.12);
+  group.add(hood);
+  // Gauge face (canvas texture) and needle.
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0c0d10';
+  ctx.fillRect(0, 0, 256, 128);
+  for (const [cx, label] of [[72, spec.electric ? 'kW' : 'RPM'], [184, 'KM/H']]) {
+    ctx.strokeStyle = '#3a3d46';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, 70, 46, Math.PI * 0.75, Math.PI * 2.25);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffb454';
+    ctx.lineWidth = 2;
+    for (let k = 0; k <= 10; k++) {
+      const a = Math.PI * 0.75 + (k / 10) * Math.PI * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * 38, 70 + Math.sin(a) * 38);
+      ctx.lineTo(cx + Math.cos(a) * 46, 70 + Math.sin(a) * 46);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#c8c4bc';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, cx, 104);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.22), new THREE.MeshBasicMaterial({ map: tex }));
+  face.position.set(driverX, dashY + 0.07, dashZ + 0.215);
+  face.rotation.x = -0.35;
+  group.add(face);
+  const needleGeo = new THREE.BoxGeometry(0.006, 0.075, 0.004).translate(0, 0.0375, 0);
+  const needleMat = new THREE.MeshBasicMaterial({ color: 0xff5a3a });
+  const needles = [];
+  for (const ox of [-0.105, 0.105]) {
+    const n = new THREE.Mesh(needleGeo, needleMat);
+    n.position.set(ox * (0.44 / 0.44), 0.0, 0.003);
+    face.add(n);
+    needles.push(n);
+  }
+  needles[0].position.set(-0.106, 0.0, 0.003);
+  needles[1].position.set(0.103, 0.0, 0.003);
+  // Steering wheel.
+  const wheelPivot = new THREE.Group();
+  wheelPivot.position.set(driverX, dashY + 0.02, dashZ + 0.38);
+  wheelPivot.rotation.x = -0.5;
+  const wheel = new THREE.Group();
+  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 6, 24), dark));
+  for (const a of [0, Math.PI * 0.5, Math.PI]) {
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.03, 0.02), trimMat);
+    sp.position.set(Math.cos(a + Math.PI / 2 * 0) * 0.085 * (a === Math.PI * 0.5 ? 0 : Math.cos(a)), a === Math.PI * 0.5 ? -0.085 : 0, 0);
+    if (a === Math.PI * 0.5) sp.rotation.z = Math.PI / 2;
+    wheel.add(sp);
+  }
+  wheel.add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 10).rotateX(Math.PI / 2), trimMat));
+  wheelPivot.add(wheel);
+  group.add(wheelPivot);
+  return {
+    group,
+    wheel,
+    needles,
+    head: new THREE.Vector3(driverX, cabin.beltY + 0.27, cabin.roofFZ + 0.62),
+  };
 }
 
 let blobMat = null;

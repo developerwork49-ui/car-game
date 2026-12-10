@@ -138,6 +138,13 @@ export class PlayerCar {
     m.body.rotation.z = s.roll;
     m.body.position.y = s.y * 0.5;
 
+    if (m.interior.group.visible) {
+      const it = m.interior;
+      it.wheel.rotation.z = p.steer * 4.2;
+      const rpmMax = this.spec.electric ? 15000 : this.spec.redline;
+      it.needles[0].rotation.z = Math.PI * 0.75 - Math.min(1, p.rpm / rpmMax) * Math.PI * 1.5;
+      it.needles[1].rotation.z = Math.PI * 0.75 - Math.min(1, (p.speed * 3.6) / 260) * Math.PI * 1.5;
+    }
     for (const w of m.wheels) {
       w.spin.rotation.x = -p.wheelRot;
       if (w.front) w.pivot.rotation.y = p.steer;
@@ -193,6 +200,10 @@ export class PlayerCar {
       pool.rotation.set(-Math.PI / 2, p.yaw, 0, 'YXZ');
       pool.material.uniforms.uStrength.value = Math.max(night, this.lightsOn ? 0.5 : 0);
     }
+  }
+
+  setCockpit(on) {
+    this.model.interior.group.visible = on;
   }
 
   get position() {

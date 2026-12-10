@@ -330,6 +330,7 @@ class Game {
     this.rig.pos.copy(this.camera.position);
     this.rig.yaw = this.player.physics.yaw;
     this.rig.mode = this.save.settings.camera || 'chase';
+    this.player.setCockpit(this.rig.mode === 'cockpit');
     if (this.camera.position.distanceTo(this.player.position) > 25) this.rig.snap(this.player);
     this.audio.ui('door');
     if (this.player.physics.engineOn) {
@@ -563,6 +564,7 @@ class Game {
   // ---------------- controls ----------------
   cycleCamera() {
     const m = this.rig.cycle();
+    this.player.setCockpit(m === 'cockpit');
     this.save.settings.camera = m;
     this.hud.toast(`${m.toUpperCase()} CAM`, 'info');
   }
