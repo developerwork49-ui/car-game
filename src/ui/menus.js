@@ -380,7 +380,10 @@ export class Menus {
         <div class="set-row"><span>Vibration</span>${seg('vibration', [['true', 'On'], ['false', 'Off']])}</div>
         <div class="set-row"><span>Show FPS</span>${seg('showFps', [['true', 'On'], ['false', 'Off']])}</div>
         <div class="set-row"><span>Progress</span><button class="btn small" data-a="wipe">Reset all progress</button></div>
-        <div style="margin-top:14px;text-align:right"><button class="btn primary" data-a="back">Done</button></div>
+        <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <span class="kicker">Solace Bay v${__VERSION__} \u2022 every building, car and sound generated in code</span>
+          <button class="btn primary" data-a="back">Done</button>
+        </div>
       </div>`);
     this.on(scr, '[data-k]', (el) => {
       const k = el.dataset.k;
