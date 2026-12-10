@@ -448,7 +448,7 @@ export class Environment {
     this.scene.fog.color.copy(p.fog);
     const far = this.quality.drawDistance * (1 - rain * 0.45);
     this.scene.fog.far = far;
-    this.scene.fog.near = far * 0.18;
+    this.scene.fog.near = far * 0.3;
     shared.uFogNear.value = this.scene.fog.near;
     shared.uFogFar.value = far * 1.6;
 

@@ -82,6 +82,9 @@ export class Menus {
           <div class="stat"><b>${Math.round(st.topSpeed * 3.6)} km/h</b><span>Top speed</span></div>
           <div class="stat"><b>${g.save.owned.length}/${CARS.length}</b><span>Cars owned</span></div>
           <div class="stat"><b>${Math.round(st.bestDrift)}</b><span>Best drift</span></div>
+          <div class="stat"><b>${Object.keys(g.save.traps || {}).length}/6</b><span>Speed traps</span></div>
+          <div class="stat"><b>${Math.max(0, ...Object.values(g.save.traps || {}))} km/h</b><span>Best trap</span></div>
+          <div class="stat"><b>${Math.floor(st.playTime / 60)} min</b><span>Time driven</span></div>
         </div>
         <div style="margin-top:14px;text-align:right"><button class="btn small" data-a="title">Save &amp; exit to title</button></div>
       </div>`);

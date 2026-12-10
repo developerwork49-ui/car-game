@@ -24,7 +24,7 @@ import { AudioSystem } from './audio/audio.js';
 import { Radio } from './audio/radio.js';
 import { Jobs, JOB_TYPES } from './gameplay/jobs.js';
 import { findRoute } from './gameplay/route.js';
-import { Discovery, Style } from './gameplay/discovery.js';
+import { Discovery, Style, SpeedTraps, SPEED_TRAPS } from './gameplay/discovery.js';
 import { Marker, BayMarker } from './gameplay/markers.js';
 import { MapRenderer } from './ui/minimap.js';
 import { Hud } from './ui/hud.js';
@@ -80,6 +80,7 @@ class Game {
   }
 
   async init(onProgress) {
+    if (!this.renderer.capabilities.isWebGL2) throw new Error('This device needs WebGL 2 support');
     this.world = new World(this.scene, this.renderer, this.quality);
     const steps = [
       ...this.world.steps(),
@@ -116,6 +117,8 @@ class Game {
         this.jobs.refreshOffers(start.x, start.z);
         this.discovery = new Discovery(this.save);
         this.style = new Style();
+        this.traps = new SpeedTraps(this.save);
+        this.addTrapMarkers();
         this.offerMarkers = [0, 1, 2, 3].map(() => new Marker(this.scene, 0xffffff, { height: 45, radius: 2.2 }));
         this.targetMarker = new Marker(this.scene, 0xffb454, { height: 90, radius: 3 });
         this.bayMarker = new BayMarker(this.scene);
@@ -207,7 +210,39 @@ class Game {
     }
   }
 
+  // Speed-camera gantries over the road at each trap.
+  addTrapMarkers() {
+    const mat = new THREE.MeshLambertMaterial({ color: 0x2a2d33 });
+    const sign = new THREE.MeshBasicMaterial({ color: 0xffb454 });
+    for (const t of SPEED_TRAPS) {
+      const ne = nearestEdge(this.world.layout, t.x, t.z).edge;
+      const g = new THREE.Group();
+      const hw = ne.halfWidth + 1.2;
+      for (const s of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6.5, 0.3), mat);
+        post.position.set(s * hw, 3.25, 0);
+        g.add(post);
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(hw * 2, 0.5, 0.4), mat);
+      beam.position.y = 6.4;
+      g.add(beam);
+      const cam = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.7), sign);
+      cam.position.set(0, 5.8, 0);
+      g.add(cam);
+      g.position.set(t.x, 0, t.z);
+      if (ne.axis === 'x') g.rotation.y = Math.PI / 2;
+      this.scene.add(g);
+    }
+  }
+
   installNativeHooks() {
+    const canvas = this.renderer.domElement;
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.persist();
+      this.contextLost = true;
+    });
+    canvas.addEventListener('webglcontextrestored', () => location.reload());
     window.__nativePause = () => {
       if (this.state === 'drive') this.pause();
       this.audio.suspend();
@@ -756,6 +791,15 @@ class Game {
           this.hud.toast(`NEAR MISS +$${r.cash}`, 'good');
         } else if (r.type === 'driftFail') this.hud.toast('DRIFT LOST', 'bad');
       }
+      const trap = this.traps.check(p, dt);
+      if (trap) {
+        if (trap.record) {
+          this.save.cash += trap.cash;
+          this.hud.toast(`SPEED TRAP ${trap.kmh} km/h  NEW RECORD +$${trap.cash}`, 'gold');
+          this.audio.ui('cash');
+        } else this.hud.toast(`SPEED TRAP ${trap.kmh} km/h  (best ${trap.best})`, 'info');
+        this.haptic(30);
+      }
       const pc = this.discovery.check(p.x, p.z);
       if (pc) {
         const reward = 300;
@@ -880,7 +924,14 @@ async function boot() {
   const loader = document.getElementById('loader');
   const bar = document.getElementById('loader-bar');
   const label = document.getElementById('loader-label');
-  const game = new Game();
+  let game;
+  try {
+    game = new Game();
+  } catch (e) {
+    if (label) label.textContent = 'Solace Bay needs a device with WebGL 2 graphics support.';
+    window.__bootError = e.message;
+    return;
+  }
   window.__game = game;
   try {
     await game.init((text, t) => {

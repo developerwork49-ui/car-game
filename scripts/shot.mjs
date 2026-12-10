@@ -29,6 +29,16 @@ page.on('console', (m) => {
 });
 page.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}\n${e.stack || ''}`));
 
+// Optional settings override, e.g. SETTINGS='{"quality":"low"}'
+if (process.env.SETTINGS) {
+  await page.addInitScript((settings) => {
+    const key = 'solacebay.save.v1';
+    let save = {};
+    try { save = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { /* fresh */ }
+    save.settings = { ...(save.settings || {}), ...JSON.parse(settings) };
+    localStorage.setItem(key, JSON.stringify(save));
+  }, process.env.SETTINGS);
+}
 const url = pathToFileURL(join(root, 'dist/index.html')).href + (process.env.QUERY || '');
 await page.goto(url);
 await page.waitForFunction(() => (window.__game && window.__game.state !== 'loading') || window.__bootError, null, { timeout: 120000 }).catch((e) => errors.push('load timeout ' + e.message));

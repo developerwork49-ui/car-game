@@ -9,7 +9,7 @@ export const QUALITY = {
     shadowMapSize: 0,
     maxPixelRatio: 1.0,
     minPixelRatio: 0.55,
-    drawDistance: 480,
+    drawDistance: 540,
     traffic: 14,
     pedestrians: 18,
     antialias: false,

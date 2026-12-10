@@ -17,6 +17,42 @@ export const POSTCARDS = [
   { id: 'straight', name: 'The Long Straight', x: -150, z: 300, r: 30, text: 'Coast Boulevard: two kilometres of sea breeze.' },
 ];
 
+// Speed traps on the long straights: personal records pay out.
+export const SPEED_TRAPS = [
+  { id: 'coast', name: 'Coast Boulevard', x: -150, z: 300 },
+  { id: 'meridian', name: 'Meridian Avenue', x: 30, z: -440 },
+  { id: 'ridge', name: 'Ridge Parkway', x: 330, z: -640 },
+  { id: 'eastgate', name: 'Eastgate Avenue', x: 690, z: 20 },
+  { id: 'harbor', name: 'Harbor Road', x: -750, z: -200 },
+  { id: 'central', name: 'Central Boulevard', x: -420, z: -140 },
+];
+
+export class SpeedTraps {
+  constructor(save) {
+    this.save = save;
+    if (!save.traps) save.traps = {};
+    this.cool = {};
+  }
+
+  // Returns {trap, kmh, record, best, cash} when the player passes one.
+  check(p, dt) {
+    for (const t of SPEED_TRAPS) {
+      this.cool[t.id] = Math.max(0, (this.cool[t.id] || 0) - dt);
+      if (this.cool[t.id] > 0) continue;
+      if (Math.hypot(p.x - t.x, p.z - t.z) > 9) continue;
+      const kmh = Math.round(p.speed * 3.6);
+      this.cool[t.id] = 6;
+      if (kmh < 60) return null;
+      const best = this.save.traps[t.id] || 0;
+      const record = kmh > best;
+      if (record) this.save.traps[t.id] = kmh;
+      const cash = record ? Math.round((kmh - Math.max(best, 60)) * 4 + 50) : 0;
+      return { trap: t, kmh, record, best, cash };
+    }
+    return null;
+  }
+}
+
 export class Discovery {
   constructor(save) {
     this.save = save;

@@ -118,7 +118,9 @@ def render(size, ss=3):
 
 def main():
     targets = [
-        (os.path.join(ROOT, "android", "res", "drawable", "icon.png"), 192),
+        (os.path.join(ROOT, "android", "res", "drawable-xxxhdpi", "icon.png"), 192),
+        (os.path.join(ROOT, "android", "res", "drawable-xhdpi", "icon.png"), 96),
+        (os.path.join(ROOT, "android", "res", "drawable", "icon.png"), 48),
         (os.path.join(ROOT, "web", "icon.png"), 192),
     ]
     for path, size in targets:
