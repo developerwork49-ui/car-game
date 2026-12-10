@@ -20,6 +20,7 @@ export const DEFAULT_SAVE = {
     timeFlow: true,
     camera: 'chase',
     showFps: false,
+    weather: true,
   },
   hour: 17.4,
   pos: null,

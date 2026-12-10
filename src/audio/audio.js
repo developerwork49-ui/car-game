@@ -164,6 +164,7 @@ export class AudioSystem {
     this.rumble = mk(this.brown, 'lowpass', 180, 0.7, 0);
     this.city = mk(this.brown, 'lowpass', 260, 0.4, 0.05);
     this.waves = mk(this.pink, 'lowpass', 700, 0.3, 0);
+    this.rainNoise = mk(this.white, 'highpass', 900, 0.4, 0);
     // Squeal: band-passed noise plus a wobbling tone.
     this.squeal = mk(this.white, 'bandpass', 1150, 9, 0);
     const osc = ctx.createOscillator();
@@ -547,6 +548,30 @@ export class AudioSystem {
     s.connect(f).connect(g).connect(this.sfxBus);
     s.start(t);
     s.stop(t + 1.5);
+  }
+
+  setRain(v) {
+    if (!this.ready) return;
+    this.rainNoise.g.gain.setTargetAtTime(v * 0.09, this.ctx.currentTime, 0.5);
+  }
+
+  thunder(delay = 0.5) {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime + delay;
+    const s = this.noiseSource(this.brown, false);
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(900, t);
+    f.frequency.exponentialRampToValueAtTime(120, t + 2.5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.9, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.4, t + 0.6);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 3.2);
+    s.connect(f).connect(g).connect(this.sfxBus);
+    s.start(t);
+    s.stop(t + 3.3);
   }
 
   // Birds, gulls and crickets scheduled sparsely by context.

@@ -4,6 +4,7 @@ import { GeoBuilder, canvasTexture } from '../core/geo.js';
 import { RNG } from '../core/rng.js';
 import { SIDEWALK, CURB_H, XS, COAST_Z, ROAD_TYPES, SHORE_Z, WEST_SHORE_X } from './layout.js';
 import { BOUNDS } from './cityPlan.js';
+import { Weather } from './weather.js';
 
 const WHITE = [0.92, 0.92, 0.9];
 const YELLOW = [0.95, 0.72, 0.18];
@@ -220,7 +221,7 @@ export function buildRoads(layout, quality, plan) {
   pave.rectXZ(WEST_SHORE_X, rz1 + SIDEWALK, XS[3] - 20, SHORE_Z, 0.02, [0.62, 0.62, 0.62], 1 / 3);
   pave.rectXZ(WEST_SHORE_X, BOUNDS.north, rx0 - SIDEWALK, rz1 + SIDEWALK, 0.02, [0.62, 0.62, 0.62], 1 / 3);
 
-  const aMat = new THREE.MeshLambertMaterial({ map: asphaltTexture(), vertexColors: true });
+  const aMat = Weather.wetMaterial(new THREE.MeshLambertMaterial({ map: asphaltTexture(), vertexColors: true }));
   const mMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const pMat = new THREE.MeshLambertMaterial({ map: paverTexture(), vertexColors: true });
   const lMat = new THREE.MeshLambertMaterial({ map: grassTexture(), vertexColors: true });

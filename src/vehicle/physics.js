@@ -52,6 +52,7 @@ export class VehiclePhysics {
     this.ax = 0; // filtered longitudinal accel (body)
     this.ay = 0; // filtered lateral accel
     this.surface = SURFACES.asphalt;
+    this.wet = 0;
     this.engineOn = true;
     // Telemetry for audio/visual effects.
     this.speed = 0;
@@ -152,7 +153,7 @@ export class VehiclePhysics {
     const transfer = m * this.ax * s.cgH / L;
     const fzF = Math.max(0, m * GRAVITY * s.b / L - transfer + down * 0.45);
     const fzR = Math.max(0, m * GRAVITY * s.a / L + transfer + down * 0.55);
-    const mu = s.grip * this.surface.grip;
+    const mu = s.grip * this.surface.grip * (1 - 0.16 * this.wet);
 
     // ---- engine, clutch and gearbox ----
     const ratio = this.gearRatio(this.gear);

@@ -87,6 +87,9 @@ export function buildCityPlan(layout, seed) {
   }
 
   planStreetFurniture(layout, rng, props, circles);
+  // Landmark: the Sunset Beach Ferris wheel (legs are solid).
+  props.ferris = { x: 430, z: 352, r: 19 };
+  circles.push({ x: 430 - 7, z: 352, r: 1.2 }, { x: 430 + 7, z: 352, r: 1.2 });
   planHarbor(rng, addBox, props, colliders);
   planBoundary(colliders);
 

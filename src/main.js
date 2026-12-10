@@ -8,6 +8,8 @@ import { clamp, RNG } from './core/rng.js';
 import { World } from './world/world.js';
 import { EnvMapper } from './world/envmap.js';
 import { DistanceCuller } from './world/culler.js';
+import { AmbientLife } from './world/life.js';
+import { Weather } from './world/weather.js';
 import { districtAt, nearestEdge, DISTRICTS, SHORE_Z } from './world/layout.js';
 import { SURF_NAMES } from './world/ground.js';
 import { PlayerCar } from './vehicle/playerCar.js';
@@ -93,6 +95,9 @@ class Game {
         this.signals = new Signals(this.scene, this.world.layout);
         this.peds = new Pedestrians(this.scene, this.world.layout, this.quality);
         this.effects = new Effects(this.scene);
+        this.life = new AmbientLife(this.scene, this.world.plan, this.quality);
+        this.weather = new Weather(this.scene, this.quality, new RNG(Date.now() & 0xffff));
+        this.weather.setEnabled(this.save.settings.weather !== false);
         this.effects.setViewport(window.innerHeight * this.perf.scale);
       }],
       ['Fuelling up', () => {
@@ -421,6 +426,7 @@ class Game {
     if (k === 'sensitivity') this.input.sensitivity = v;
     if (k === 'music' || k === 'sfx') this.audio.setVolumes(s.sfx, s.music);
     if (k === 'units') this.hud.setUnits(v);
+    if (k === 'weather') this.weather.setEnabled(v);
     this.persist();
   }
 
@@ -591,12 +597,22 @@ class Game {
       this.player.updateVisuals(dt);
     }
     if (live) {
+      const rain = this.weather.update(dt, this.camera, { x: p.vx, z: p.vz });
+      this.env.rain = rain;
+      p.wet = rain;
+      this.audio.setRain(rain);
+      for (const e of this.weather.events) {
+        if (e.type === 'thunder') this.audio.thunder(e.delay);
+        if (e.type === 'rainStart' && this.state === 'drive') this.hud.toast('Rain rolling in. Roads are slippery', 'info');
+      }
+      this.life.update(dt, this.env.night, this.player.position);
       this.signals.update(this.traffic.time);
       this.traffic.render(this.env.night);
       this.peds.render();
       this.effects.update(dt);
     }
     this.env.update(dt, this.clock, this.player.position);
+    if (this.weather.flash > 0) this.renderer.toneMappingExposure += this.weather.flash * 1.4;
     this.culler.update(dt, this.camera.position);
     this.envMapper.refresh();
     for (const m of this.offerMarkers) m.update(this.clock, 50);
