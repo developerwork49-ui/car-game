@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+*.apk
+*.keystore
+*.jks
+*.log
+.env
+.env.*
+.DS_Store
+*.png.tmp
+/tmp/

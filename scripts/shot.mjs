@@ -1,0 +1,56 @@
+// Headless visual test: loads dist/ in Chromium (SwiftShader WebGL), runs an
+// optional scenario script inside the page, captures screenshots and reports
+// console errors + frame timing.
+//
+// Usage: node scripts/shot.mjs <outDir> [scenario.json]
+// Scenario: [{ "eval": "js", "wait": ms, "shot": "name" }, ...]
+import { chromium } from 'playwright-core';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = resolve(process.argv[2] || 'build/shots');
+const scenario = process.argv[3] ? JSON.parse(readFileSync(process.argv[3], 'utf8')) : [{ wait: 3000, shot: 'default' }];
+mkdirSync(outDir, { recursive: true });
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'],
+});
+const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+const errors = [];
+page.on('console', (m) => {
+  if (m.type() === 'error' || m.type() === 'warning') errors.push(`[${m.type()}] ${m.text()}`);
+  else if (process.env.VERBOSE) console.log('[page]', m.text());
+});
+page.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}\n${e.stack || ''}`));
+
+const url = pathToFileURL(join(root, 'dist/index.html')).href + (process.env.QUERY || '');
+await page.goto(url);
+await page.waitForFunction(() => (window.__game && window.__game.state !== 'loading') || window.__bootError, null, { timeout: 120000 }).catch((e) => errors.push('load timeout ' + e.message));
+for (const step of scenario) {
+  if (step.eval) {
+    try {
+      const r = await page.evaluate(step.eval);
+      if (r !== undefined) console.log('eval:', typeof r === 'string' ? r : JSON.stringify(r));
+    } catch (e) {
+      errors.push(`[eval] ${e.message}`);
+    }
+  }
+  if (step.wait) await page.waitForTimeout(step.wait);
+  if (step.shot) {
+    await page.screenshot({ path: join(outDir, `${step.shot}.png`) });
+    console.log('shot', step.shot);
+  }
+}
+const info = await page.evaluate(() => {
+  const g = window.__game;
+  if (!g) return null;
+  const r = g.renderer.info;
+  return { fps: g.perf.fps, scale: g.perf.scale, calls: r.render.calls, tris: r.render.triangles, geos: r.memory.geometries, tex: r.memory.textures, state: g.state };
+}).catch(() => null);
+console.log('info', JSON.stringify(info));
+if (errors.length) console.log('ERRORS:\n' + errors.slice(0, 20).join('\n'));
+else console.log('no console errors');
+await browser.close();
