@@ -75,7 +75,8 @@ export class Jobs {
     for (const kind of kinds) {
       const start = kind === 'parking' ? this.parkingStart(px, pz) : this.curbPoint(px, pz, 60, 420);
       if (!start) continue;
-      this.offers.push(this.makeOffer(kind, start));
+      const offer = this.makeOffer(kind, start);
+      if (this.valid(offer)) this.offers.push(offer);
     }
     this.emit({ type: 'offers' });
   }
@@ -97,6 +98,15 @@ export class Jobs {
     void px;
     void pz;
     return { x, z, yaw: 0, lot, bays: free, district: districtAt(x, z) };
+  }
+
+  // Random placement can occasionally fail; never offer an incomplete job.
+  valid(o) {
+    if (o.kind === 'taxi') return !!o.dest;
+    if (o.kind === 'delivery') return o.stops.length > 0;
+    if (o.kind === 'parking') return !!o.bay;
+    if (o.kind === 'sprint') return o.gates.length >= 3;
+    return false;
   }
 
   makeOffer(kind, start) {

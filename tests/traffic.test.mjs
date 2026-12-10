@@ -76,3 +76,15 @@ test('taxi job completes when the car stops at pickup then destination', () => {
   jobs.update(0.1, car, { impact: 0, curb: 0 });
   assert.ok(result && result.success && result.pay >= offer.pay);
 });
+
+test('job offers stay valid across many refreshes', () => {
+  const plan = buildCityPlan(layout, 20261211);
+  const jobs = new Jobs(layout, graph, plan, new RNG(77));
+  for (let k = 0; k < 40; k++) {
+    const x = -700 + (k * 37) % 1350;
+    const z = -600 + (k * 53) % 880;
+    jobs.refreshOffers(x, z);
+    for (const o of jobs.offers) assert.ok(jobs.valid(o), `invalid ${o.kind} offer`);
+    assert.ok(jobs.offers.length >= 3, `only ${jobs.offers.length} offers at ${x},${z}`);
+  }
+});
