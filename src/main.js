@@ -18,6 +18,7 @@ import { PlayerCar } from './vehicle/playerCar.js';
 import { CAR_BY_ID, CARS } from './vehicle/specs.js';
 import { Effects } from './vehicle/effects.js';
 import { CameraRig } from './camera/cameraRig.js';
+import { TitleShots } from './camera/titleShots.js';
 import { Traffic, TRAFFIC_TYPES } from './traffic/traffic.js';
 import { Signals } from './traffic/signals.js';
 import { signalState } from './traffic/lanes.js';
@@ -54,6 +55,8 @@ class Game {
     this.perf = new Perf(this.renderer, this.quality);
     this.input = new Input();
     this.rig = new CameraRig(this.camera);
+    this.titleShots = new TitleShots(this.camera);
+    this.titleFocus = new THREE.Vector3();
     this.audio = new AudioSystem();
     this.radio = new Radio(this.audio);
     this.state = 'loading';
@@ -356,6 +359,8 @@ class Game {
     this.rig.orbit.height = 2.4;
     this.rig.orbit.target.copy(this.player.position);
     this.rig.orbit.angle = this.player.physics.yaw + 2.4;
+    this.titleShots.reset();
+    this.titleFocus.copy(this.player.position);
     this.menus.title();
   }
 
@@ -367,7 +372,12 @@ class Game {
     this.rig.yaw = this.player.physics.yaw;
     this.rig.mode = this.save.settings.camera || 'chase';
     this.player.setCockpit(this.rig.mode === 'cockpit');
-    if (this.camera.position.distanceTo(this.player.position) > 25) this.rig.snap(this.player);
+    if (this.camera.position.distanceTo(this.player.position) > 25) {
+      this.rig.snap(this.player);
+      this.culler.timer = 0;
+      this.traffic.populate(this.player.physics.x, this.player.physics.z);
+      this.peds.peds.length = 0;
+    }
     this.audio.ui('door');
     if (this.player.physics.engineOn) {
       this.enterDrive();
@@ -760,6 +770,25 @@ class Game {
       this.peds.update(dt, p);
       this.rig.updateOrbit(dt, this.player.position, 0);
       this.player.updateVisuals(dt);
+    } else if (this.state === 'title' && !this.freezeCam) {
+      // Cinematic title sequence; traffic lives around whatever is on screen.
+      this.audio.quiet();
+      const shot = this.titleShots.update(dt);
+      const focus = shot.car || !shot.focus ? p : { x: shot.focus.x, z: shot.focus.z, yaw: 0, vx: 0, vz: 0, halfW: 0.5, halfL: 0.5, speed: 0 };
+      if (shot.cut) {
+        this.culler.timer = 0;
+        this.traffic.populate(focus.x, focus.z);
+        this.peds.peds.length = 0;
+        if (shot.car) {
+          this.rig.orbit.target.copy(this.player.position);
+          this.rig.orbit.angle = p.yaw + 2.4;
+        }
+      }
+      this.traffic.update(dt, focus, null);
+      this.peds.update(dt, focus);
+      if (shot.car) this.rig.updateOrbit(dt, this.player.position, 0.08);
+      this.titleFocus.set(focus.x, 0, focus.z);
+      this.player.updateVisuals(dt);
     } else if (this.state === 'title' || this.state === 'garage') {
       // Idle world: traffic keeps flowing while the camera orbits the car.
       this.audio.quiet();
@@ -790,7 +819,7 @@ class Game {
       this.peds.render();
       this.effects.update(dt);
     }
-    this.env.update(dt, this.clock, this.player.position);
+    this.env.update(dt, this.clock, this.state === 'title' && !this.freezeCam ? this.titleFocus : this.player.position);
     if (this.weather.flash > 0) this.renderer.toneMappingExposure += this.weather.flash * 1.4;
     this.culler.update(dt, this.camera.position);
     this.envMapper.refresh();
