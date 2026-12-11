@@ -101,7 +101,7 @@ function frontSide(doc) {
 async function buildModel(a, group, lods) {
   const src = join(RAW, `models/${a.id}.glb`);
   const entry = { id: a.id, group, title: a.title, creator: a.creator, licence: a.licence, page: a.page, kind: a.kind || group, files: [] };
-  const levels = [1, ...lods];
+  const levels = [null, ...lods]; // lods: [{ratio, error}] per extra level
   for (let li = 0; li < levels.length; li++) {
     const out = join(OUT, `models/${a.id}${li ? `_lod${li}` : ''}.glb`);
     const prev = prevCatalog.models && prevCatalog.models[a.id];
@@ -117,8 +117,13 @@ async function buildModel(a, group, lods) {
       entry.materials = doc.getRoot().listMaterials().map((m) => m.getName());
       if (group === 'building') entry.front = frontSide(doc);
     }
+    // Vehicles: normals are recomputed at runtime (creased), so drop them on
+    // simplified levels to let the simplifier weld across flat-shading seams.
+    if (li > 0 && group === 'vehicle') {
+      for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) p.setAttribute('NORMAL', null);
+    }
     const steps = [dedup(), weld(), prune()];
-    if (levels[li] < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio: levels[li], error: 0.02 * li, lockBorder: false }), prune());
+    if (li > 0) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio: levels[li].ratio, error: levels[li].error, lockBorder: false }), prune());
     await doc.transform(...steps);
     const tris = countTris(doc);
     await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
@@ -341,9 +346,9 @@ function buildSky(a) {
 const want = (g) => !only || only.split(',').includes(g);
 const t0 = Date.now();
 if (want('models')) {
-  for (const v of VEHICLES) await buildModel(v, 'vehicle', []);
-  for (const b of BUILDINGS) await buildModel(b, 'building', [0.4, 0.15]);
-  for (const p of PROPS) await buildModel(p, p.kind === 'prop' ? 'prop' : 'vegetation', p.kind === 'tree' ? [0.35] : []);
+  for (const v of VEHICLES) await buildModel(v, 'vehicle', [{ ratio: 0.35, error: 0.04 }]); // LOD1: traffic & parked cars
+  for (const b of BUILDINGS) await buildModel(b, 'building', [{ ratio: 0.45, error: 0.05 }, { ratio: 0.2, error: 0.12 }]);
+  for (const p of PROPS) await buildModel(p, p.kind === 'prop' ? 'prop' : 'vegetation', p.kind === 'tree' ? [{ ratio: 0.18, error: 0.08 }] : []);
   log('models done', Object.keys(catalog.models).length);
 } else catalog.models = prevCatalog.models || {};
 if (want('skies')) {

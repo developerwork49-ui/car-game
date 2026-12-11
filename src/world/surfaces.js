@@ -71,7 +71,8 @@ export async function upgradeSurfaces(world, assets) {
   const r = world.roadMeshes || {};
   const env = world.env;
   const jobs = [
-    upgrade(r.asphalt, assets, 'asphalt', 7, { normalScale: new THREE.Vector2(0.8, 0.8) }),
+    // Cool grey tint neutralises the scan's brown cast under warm evening light.
+    upgrade(r.asphalt, assets, 'asphalt', 7, { normalScale: new THREE.Vector2(0.8, 0.8), color: new THREE.Color(0.8, 0.84, 0.9) }),
     upgrade(r.pave, assets, 'sidewalk', 2),
     upgrade(r.lawn, assets, 'grass', 6),
   ];

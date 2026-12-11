@@ -15,35 +15,33 @@ const PROP_CHUNK = 260; // must match props.js CHUNK
  */
 export function variantsOf(scene) {
   scene.updateMatrixWorld(true);
-  const roots = [];
-  scene.traverse((o) => {
-    if (o.isMesh && !roots.some((r) => isAncestor(r, o))) {
-      // The variant root is the outermost named node under the scene.
-      let r = o;
-      while (r.parent && r.parent !== scene && r.parent.parent) r = r.parent;
-      if (!roots.includes(r)) roots.push(r);
-    }
-  });
-  return roots.map((root) => {
-    const box = new THREE.Box3().setFromObject(root);
+  // Kits lay their variants out side by side; meshes whose footprints overlap
+  // (e.g. a trunk and its leaves) belong to the same variant.
+  const meshes = [];
+  scene.traverse((o) => { if (o.isMesh) meshes.push({ o, box: new THREE.Box3().setFromObject(o) }); });
+  const clusters = [];
+  for (const m of meshes) {
+    const hit = clusters.filter((c) => c.box.min.x < m.box.max.x && c.box.max.x > m.box.min.x && c.box.min.z < m.box.max.z && c.box.max.z > m.box.min.z);
+    if (!hit.length) { clusters.push({ box: m.box.clone(), list: [m.o] }); continue; }
+    const into = hit[0];
+    into.box.union(m.box);
+    into.list.push(m.o);
+    for (const other of hit.slice(1)) { into.box.union(other.box); into.list.push(...other.list); clusters.splice(clusters.indexOf(other), 1); }
+  }
+  return clusters.map((cl) => {
+    const box = cl.box;
     const c = box.getCenter(new THREE.Vector3());
     const off = new THREE.Matrix4().makeTranslation(-c.x, -box.min.y, -c.z);
     const parts = new Map();
-    root.traverse((o) => {
-      if (!o.isMesh) return;
+    cl.list.forEach((o) => {
       const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(off, o.matrixWorld));
       const key = o.material.uuid;
       if (!parts.has(key)) parts.set(key, { material: o.material, geos: [] });
       parts.get(key).geos.push(g);
     });
     const list = [...parts.values()].map((p) => ({ material: p.material, geometry: merge(p.geos) }));
-    return { name: root.name, height: box.max.y - box.min.y, radius: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2, parts: list };
+    return { name: cl.list[0].name, height: box.max.y - box.min.y, radius: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2, parts: list };
   });
-}
-
-function isAncestor(a, o) {
-  for (let p = o.parent; p; p = p.parent) if (p === a) return true;
-  return false;
 }
 
 function merge(geos) {
@@ -127,85 +125,92 @@ function instancedChunks(variant, materials, items, place, opts) {
 }
 
 /**
+ * Pair CC0 near-level chunks with the 1.0 procedural chunks as the far level.
+ * @param fine Map chunk key → Group (CC0 instanced meshes)
+ * @param coarse Group of procedural InstancedMeshes (one per chunk) from props.js
+ */
+function chunkLod(world, fine, coarse, near, far) {
+  const farByKey = new Map();
+  const list = [];
+  coarse.traverse((o) => { if (o.isInstancedMesh) list.push(o); });
+  for (const o of list) {
+    delete o.userData.cull; // the LOD manager owns visibility now
+    const c = o.boundingSphere.center;
+    const key = `${Math.floor(c.x / PROP_CHUNK)},${Math.floor(c.z / PROP_CHUNK)}`;
+    if (!farByKey.has(key)) { const g = new THREE.Group(); farByKey.set(key, g); coarse.add(g); }
+    farByKey.get(key).add(o);
+  }
+  const holder = new THREE.Group();
+  for (const g of fine.values()) holder.add(g);
+  coarse.parent.add(holder);
+  for (const key of new Set([...fine.keys(), ...farByKey.keys()])) {
+    const [i, j] = key.split(',').map(Number);
+    // Distance to the chunk centre (r = 0): the camera's chunk and its
+    // neighbours get the detailed meshes.
+    world.lod.add({ x: (i + 0.5) * PROP_CHUNK, z: (j + 0.5) * PROP_CHUNK, r: 0 }, [fine.get(key) || null, farByKey.get(key) || null], [near, far]);
+  }
+}
+
+/** Merge several chunk maps (one per variant) into one Group per chunk. */
+function mergeChunkMaps(maps) {
+  const out = new Map();
+  for (const m of maps) for (const [key, g] of m) {
+    if (!out.has(key)) out.set(key, new THREE.Group());
+    out.get(key).add(g);
+  }
+  return out;
+}
+
+/**
  * @param world World (needs .propGroups from buildProps and .lod)
  * @returns {Promise<string[]>} names of the upgraded prop types
  */
 export async function upgradeVegetation(world, assets, quality) {
-  if (!assets || !assets.available) return [];
+  if (!assets || !assets.available || !world.lod) return [];
   const pg = world.propGroups;
   if (!pg) return [];
   const props = world.plan.props;
   const done = [];
   const rng = new RNG(77);
   const shadow = quality.shadows;
+  const near = quality.propNear || 240;
+  const far = quality.drawDistance;
 
-  // ---- Palms: two textured variants, all distance-culled like before.
+  // ---- Palms: textured CC0 palms near, 1.0 palms further out.
   const palmScene = await assets.model('palms');
   if (palmScene && pg.palms) {
-    const vars = variantsOf(palmScene).sort((a, b) => b.height - a.height).slice(0, 2);
+    const vars = variantsOf(palmScene).sort((a, b) => b.height - a.height).slice(0, 3);
     if (vars.length) {
-      const holder = new THREE.Group();
-      vars.forEach((v, vi) => {
+      const maps = vars.map((v, vi) => {
         const mats = v.parts.map((p) => addSway(p.material, 0.0022));
         const mine = props.palms.filter((_, i) => i % vars.length === vi);
         const k = 11 / v.height; // ~11 m tall coastal palms
-        const chunks = instancedChunks(v, mats, mine, (it, p, e, s) => {
+        return instancedChunks(v, mats, mine, (it, p, e, s) => {
           p.set(it.x, CURB_H, it.z);
           e.set(0, rng.float(0, Math.PI * 2), 0);
           s.setScalar(k * it.s);
-        }, { castShadow: shadow, cull: 0.75 });
-        for (const g of chunks.values()) holder.add(g);
+        }, { castShadow: shadow });
       });
-      pg.palms.parent.add(holder);
-      pg.palms.parent.remove(pg.palms);
+      chunkLod(world, mergeChunkMaps(maps), pg.palms, near, far * 0.75);
       done.push('palms');
     }
   }
 
-  // ---- Broadleaf trees: CC0 meshes near the camera, 1.0 trees further out.
+  // ---- Broadleaf trees and pines (simplified LOD1 meshes).
   const [maple, pine] = await Promise.all([assets.model('maples', 1), assets.model('pines', 1)]);
-  const treeVars = [...(maple ? variantsOf(maple).slice(0, 2) : []), ...(pine ? variantsOf(pine).slice(0, 1) : [])];
-  if (treeVars.length && pg.trees && world.lod) {
-    const holder = new THREE.Group();
-    const near = new Map(); // chunk key → Group of all variants
-    treeVars.forEach((v, vi) => {
+  const treeVars = [...(maple ? variantsOf(maple).slice(0, 2) : []), ...(pine ? variantsOf(pine).slice(0, 2) : [])];
+  if (treeVars.length && pg.trees) {
+    const maps = treeVars.map((v, vi) => {
       const mats = v.parts.map((p) => addSway(p.material, 0.003));
       const mine = props.trees.filter((_, i) => i % treeVars.length === vi);
       const k = 8.5 / v.height;
-      const chunks = instancedChunks(v, mats, mine, (it, p, e, s) => {
+      return instancedChunks(v, mats, mine, (it, p, e, s) => {
         p.set(it.x, CURB_H, it.z);
         e.set(0, rng.float(0, Math.PI * 2), 0);
         s.setScalar(k * it.s);
       }, { castShadow: shadow });
-      for (const [key, g] of chunks) {
-        if (!near.has(key)) { const ng = new THREE.Group(); near.set(key, ng); holder.add(ng); }
-        near.get(key).add(g);
-      }
     });
-    // Far level: the existing procedural tree chunks (strip their cull tags; LOD owns them).
-    const farByKey = new Map();
-    pg.trees.traverse((o) => {
-      if (!o.isInstancedMesh) return;
-      delete o.userData.cull;
-      const c = o.boundingSphere.center;
-      const key = `${Math.floor(c.x / PROP_CHUNK)},${Math.floor(c.z / PROP_CHUNK)}`;
-      if (!farByKey.has(key)) farByKey.set(key, []);
-      farByKey.get(key).push(o);
-    });
-    const farGroups = new Map();
-    for (const [key, list] of farByKey) {
-      const g = new THREE.Group();
-      for (const o of list) g.add(o);
-      farGroups.set(key, g);
-      pg.trees.add(g);
-    }
-    const keys = new Set([...near.keys(), ...farGroups.keys()]);
-    const d = quality.drawDistance;
-    for (const key of keys) {
-      const [i, j] = key.split(',').map(Number);
-      world.lod.add({ x: (i + 0.5) * PROP_CHUNK, z: (j + 0.5) * PROP_CHUNK, r: PROP_CHUNK * 0.71 }, [near.get(key) || null, farGroups.get(key) || null], [140, d * 0.75]);
-    }
-    pg.trees.parent.add(holder);
+    chunkLod(world, mergeChunkMaps(maps), pg.trees, near * 0.8, far * 0.75);
     done.push('trees');
   }
 
@@ -215,20 +220,14 @@ export async function upgradeVegetation(world, assets, quality) {
     const v = variantsOf(lampScene)[0];
     if (v) {
       const k = 7.3 / v.height;
-      const mats = v.parts.map((p) => {
-        const m = new THREE.MeshStandardMaterial({ color: p.material.color, roughness: 0.45, metalness: 0.6 });
-        return m;
-      });
+      const mats = v.parts.map((p) => new THREE.MeshStandardMaterial({ color: p.material.color, roughness: 0.45, metalness: 0.6 }));
       const chunks = instancedChunks(v, mats, props.lamps, (it, p, e, s) => {
         p.set(it.x, CURB_H, it.z);
         // The model's arm points +Z; turn it over the road.
         e.set(0, Math.atan2(it.dir.x, it.dir.z), 0);
         s.setScalar(k);
-      }, { castShadow: shadow, cull: 0.6 });
-      const holder = new THREE.Group();
-      for (const g of chunks.values()) holder.add(g);
-      pg.lamps.parent.add(holder);
-      pg.lamps.parent.remove(pg.lamps);
+      }, { castShadow: shadow });
+      chunkLod(world, chunks, pg.lamps, near, far * 0.6);
       done.push('street lights');
     }
   }

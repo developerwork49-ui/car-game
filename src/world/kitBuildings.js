@@ -227,11 +227,12 @@ if (!kGlass) { normal = normalize(kitTangentFrame(-vViewPosition, normal, kUv) *
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (kGlass && uNight > 0.01) {
   // Lit office floors / rooms: one random value per ~3 m window cell.
-  vec3 cell = floor(vec3(vWpos.x / 3.1, vWpos.y / 3.3, vWpos.z / 3.1));
+  // One random value per floor and ~8 m bay: whole rooms/offices light up.
+  vec3 cell = floor(vec3(vWpos.x / 8.0, vWpos.y / 3.4, vWpos.z / 8.0));
   float r = kitHash(cell);
-  float lit = step(r, 0.5) * uNight;
-  vec3 warm = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.92, 1.0), step(0.8, fract(r * 13.0)));
-  totalEmissiveRadiance += warm * lit * (0.9 + 0.8 * fract(r * 7.0));
+  float lit = step(r, 0.42) * uNight;
+  vec3 warm = mix(vec3(1.0, 0.68, 0.36), vec3(0.78, 0.86, 1.0), step(0.82, fract(r * 13.0)));
+  totalEmissiveRadiance += warm * lit * (0.35 + 0.35 * fract(r * 7.0));
 }`);
   };
   mat.customProgramCacheKey = () => 'kit-buildings-v1';

@@ -74,6 +74,8 @@ export class Assets {
       t.anisotropy = 4;
       t.needsUpdate = true;
       this.stats.textures++;
+      this.loadedTextures = this.loadedTextures || [];
+      this.loadedTextures.push({ path, t });
       return t;
     });
   }
@@ -114,6 +116,24 @@ export class Assets {
       this.stats.bytes += s.sky.bytes + s.env.bytes;
       return { ...s, texture: tex, env };
     });
+  }
+
+  /**
+   * Estimated GPU memory of loaded KTX2 textures (MB), assuming the formats a
+   * typical Android GPU receives from the Basis transcoder: ETC1S → ETC2 RGB
+   * (4 bpp), UASTC → ASTC 4x4 (8 bpp); mip chains add a third.
+   */
+  textureMemoryMB() {
+    let bytes = 0;
+    for (const { path, t } of this.loadedTextures || []) {
+      const img = t.mipmaps && t.mipmaps[0] ? t.mipmaps[0] : t.image;
+      const w = img.width || 0;
+      const h = img.height || 0;
+      const layers = t.image && t.image.depth ? t.image.depth : 1;
+      const bpp = /normal/.test(path) ? 8 : 4;
+      bytes += (w * h * bpp / 8) * layers * 1.333;
+    }
+    return bytes / 1048576;
   }
 
   list(kind) {

@@ -1075,6 +1075,26 @@ class Game {
   }
 
   // Test hook: advance the simulation quickly without rendering.
+  /** Rendering stats for docs/PERFORMANCE.md (call after a rendered frame). */
+  perfReport() {
+    const info = this.renderer.info;
+    const lod = this.world.lod ? this.world.lod.stats : null;
+    return {
+      quality: this.qualityName,
+      calls: info.render.calls,
+      triangles: info.render.triangles,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      textureMB: +this.assets.textureMemoryMB().toFixed(1),
+      lod: lod ? { lod0: lod.levels[0], lod1: lod.levels[1], impostor: lod.levels[2], hidden: lod.hidden } : null,
+      kitBuildings: this.world.kit ? this.world.kit.placed.length : 0,
+      vegetation: this.world.vegetation || [],
+      assetBytes: this.assets.stats.bytes,
+      failures: this.assets.failures.slice(),
+      loadMs: this.loadTimings,
+    };
+  }
+
   simulate(seconds, input) {
     const steps = Math.round(seconds * 30);
     for (let i = 0; i < steps; i++) {

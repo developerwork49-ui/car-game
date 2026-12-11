@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,6 +21,27 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm ci
+
+      # Art assets are not in git: they are downloaded from their CC0 sources
+      # (pinned by SHA-256 in assets/lock.json) and converted on the runner.
+      - name: Install KTX-Software (toktx)
+        run: |
+          gh release download v4.4.2 --repo KhronosGroup/KTX-Software -p 'KTX-Software-4.4.2-Linux-x86_64.deb' -D /tmp
+          sudo dpkg -i /tmp/KTX-Software-4.4.2-Linux-x86_64.deb
+          toktx --version
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Cache downloaded + converted assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            assets/raw
+            assets/build
+          key: assets-${{ hashFiles('assets/lock.json', 'scripts/assets/manifest.mjs', 'scripts/build-assets.mjs') }}
+          restore-keys: assets-
+      - name: Fetch and build assets
+        run: npm run assets
+
       - run: npm test
       - name: Build APK (Gradle-free pipeline, uses the runner's Android SDK)
         run: bash scripts/build-apk.sh
@@ -29,3 +50,4 @@ jobs:
           name: SolaceBay-apk
           path: build/*.apk
           if-no-files-found: error
+          retention-days: 14

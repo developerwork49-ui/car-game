@@ -47,7 +47,8 @@ export async function loadVehicleLibrary(assets, cars, trafficTypes) {
   for (const t of trafficTypes) {
     const id = TRAFFIC_ASSET[t.body];
     if (!id || !models[id]) continue;
-    jobs.push(assets.model(id).then((scene) => {
+    // Traffic and parked cars use the simplified LOD1 mesh.
+    jobs.push(assets.model(id, 1).then((scene) => {
       if (!scene) return;
       try {
         vehicleLibrary.traffic.set(t.body, prepareVehicle(scene, { wheelbase: t.dims.wheelbase, length: t.dims.length }));
