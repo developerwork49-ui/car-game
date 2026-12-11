@@ -755,6 +755,14 @@ class Game {
   frame(dt) {
     this.clock += dt;
     this.perf.tick(dt);
+    // One-time hint if the device is struggling even at reduced resolution.
+    if (this.state === 'drive' && !this.lowTipShown && this.qualityName !== 'low') {
+      this.slowTime = this.perf.fps < 24 ? (this.slowTime || 0) + dt : 0;
+      if (this.slowTime > 10) {
+        this.lowTipShown = true;
+        this.hud.toast('Tip: Settings → Graphics → Low for smoother driving', 'info');
+      }
+    }
     this.input.update(dt);
     this.touch.update(dt);
     this.handleKeys();
