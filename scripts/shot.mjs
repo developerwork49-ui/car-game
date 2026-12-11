@@ -5,7 +5,7 @@
 // Usage: node scripts/shot.mjs <outDir> [scenario.json]
 // Scenario: [{ "eval": "js", "wait": ms, "shot": "name" }, ...]
 import { chromium } from 'playwright-core';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -39,7 +39,16 @@ if (process.env.SETTINGS) {
     localStorage.setItem(key, JSON.stringify(save));
   }, process.env.SETTINGS);
 }
-const url = pathToFileURL(join(root, 'dist/index.html')).href + (process.env.QUERY || '');
+// Serve dist/ from the same virtual origin the Android shell uses.
+const ORIGIN = 'https://appassets.androidplatform.net';
+const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', wasm: 'application/wasm', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', glb: 'model/gltf-binary', ktx2: 'image/ktx2' };
+await page.route(ORIGIN + '/**', async (route) => {
+  const rel = decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\/www\//, '');
+  const file = join(root, 'dist', rel);
+  if (rel.includes('..') || !existsSync(file)) return route.fulfill({ status: 404, body: 'not found' });
+  return route.fulfill({ status: 200, body: readFileSync(file), headers: { 'content-type': MIME[file.split('.').pop()] || 'application/octet-stream' } });
+});
+const url = ORIGIN + '/www/index.html' + (process.env.QUERY || '');
 await page.goto(url);
 await page.waitForFunction(() => (window.__game && window.__game.state !== 'loading') || window.__bootError, null, { timeout: 120000 }).catch((e) => errors.push('load timeout ' + e.message));
 for (const step of scenario) {
@@ -54,7 +63,7 @@ for (const step of scenario) {
   if (step.wait) await page.waitForTimeout(step.wait);
   if (step.shot) {
     const jpg = step.shot.endsWith('.jpg');
-    await page.screenshot({ path: join(outDir, jpg ? step.shot : `${step.shot}.png`), timeout: 120000, ...(jpg ? { type: 'jpeg', quality: 82 } : {}) });
+    await page.screenshot({ path: join(outDir, jpg ? step.shot : `${step.shot}.png`), timeout: 400000, ...(jpg ? { type: 'jpeg', quality: 82 } : {}) });
     console.log('shot', step.shot);
   }
 }

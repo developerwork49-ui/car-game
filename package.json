@@ -9,14 +9,19 @@
     "build": "node scripts/build-web.mjs",
     "dev": "node scripts/build-web.mjs --serve",
     "apk": "bash scripts/build-apk.sh",
-    "shots": "node scripts/shot.mjs build/shots"
+    "shots": "node scripts/shot.mjs build/shots",
+    "assets": "node scripts/fetch-assets.mjs && node scripts/build-assets.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {
     "three": "^0.160.1"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "esbuild": "^0.24.2",
+    "meshoptimizer": "^0.22.0",
     "playwright-core": "^1.49.1"
   },
   "private": true

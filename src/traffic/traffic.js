@@ -16,6 +16,7 @@ export const TRAFFIC_TYPES = [
   { body: 'pickup', weight: 10, mass: 2100, dims: { length: 5.3, width: 2.0, height: 1.85, wheelbase: 3.25, track: 1.72, wheelR: 0.4 } },
   { body: 'ev', weight: 10, mass: 1900, dims: { length: 4.7, width: 1.9, height: 1.42, wheelbase: 2.9, track: 1.64, wheelR: 0.34 } },
   { body: 'coupe', weight: 5, mass: 1400, dims: { length: 4.5, width: 1.9, height: 1.22, wheelbase: 2.62, track: 1.62, wheelR: 0.33 } },
+  { body: 'police', weight: 3, mass: 1650, fixedPaint: true, dims: { length: 4.8, width: 1.86, height: 1.48, wheelbase: 2.85, track: 1.58, wheelR: 0.33 } },
   { body: 'bus', weight: 3, mass: 11000, bus: true, dims: { length: 11.5, width: 2.55, height: 3.1, wheelbase: 6.2, track: 2.1, wheelR: 0.5 } },
 ];
 
@@ -79,8 +80,8 @@ export class Traffic {
     // One instanced mesh per vehicle type.
     this.material = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.42 });
     this.meshes = TRAFFIC_TYPES.map((t) => {
-      const { geometry } = buildTrafficGeometry(t.body, t.dims);
-      if (t.taxi) addTaxiSign(geometry, t.dims);
+      const { geometry, asset } = buildTrafficGeometry(t.body, t.dims);
+      if (t.taxi && !asset) addTaxiSign(geometry, t.dims);
       const mesh = new THREE.InstancedMesh(geometry, this.material, this.max);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3);
       mesh.count = 0;
@@ -132,7 +133,7 @@ export class Traffic {
     a.ignoreTimer = 0;
     a.halfL = type.dims.length / 2;
     a.halfW = type.dims.width / 2;
-    a.color = type.taxi ? 0xf2c230 : type.bus ? this.rng.pick([0xe8e8e8, 0x2a6ab0, 0xd04030]) : this.rng.weighted(PAINT);
+    a.color = type.fixedPaint ? 0xffffff : type.taxi ? 0xf2c230 : type.bus ? this.rng.pick([0xe8e8e8, 0x2a6ab0, 0xd04030]) : this.rng.weighted(PAINT);
     const b = a.body;
     b.halfL = a.halfL;
     b.halfW = a.halfW;

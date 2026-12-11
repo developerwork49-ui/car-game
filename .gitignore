@@ -10,3 +10,7 @@ build/
 .DS_Store
 *.png.tmp
 /tmp/
+
+# Downloaded / processed art (fetched by scripts/fetch-assets.mjs)
+assets/raw/
+assets/build/

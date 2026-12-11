@@ -2,7 +2,7 @@
 // Usage: node scripts/build-web.mjs           -> production build
 //        node scripts/build-web.mjs --serve   -> dev server on :8080 with rebuild-on-request
 import * as esbuild from 'esbuild';
-import { cpSync, mkdirSync, rmSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, rmSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,6 +27,15 @@ const options = {
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 cpSync(join(root, 'web'), dist, { recursive: true });
+
+// Runtime art (built by `npm run assets`) + the Basis transcoder for KTX2.
+// Without assets/build the game runs in its procedural fallback mode.
+const assetBuild = join(root, 'assets/build');
+if (existsSync(join(assetBuild, 'catalog.json'))) {
+  cpSync(assetBuild, join(dist, 'assets'), { recursive: true });
+  cpSync(join(root, 'node_modules/three/examples/jsm/libs/basis'), join(dist, 'assets/basis'), { recursive: true });
+  console.log('copied assets/build -> dist/assets');
+} else console.warn('[build-web] assets/build missing: building without art assets (procedural fallback)');
 
 if (serve) {
   const ctx = await esbuild.context(options);

@@ -120,8 +120,11 @@ export class CameraRig {
       cam.position.z += (Math.random() - 0.5) * s;
     }
     cam.lookAt(this.look);
-    if (Math.abs(cam.fov - fov) > 0.05) {
+    // Cockpit needs a close near plane for the wheel and dashboard.
+    const near = this.mode === 'cockpit' ? 0.06 : 0.3;
+    if (Math.abs(cam.fov - fov) > 0.05 || cam.near !== near) {
       cam.fov = snap ? fov : damp(cam.fov, fov, 3, dt);
+      cam.near = near;
       cam.updateProjectionMatrix();
     }
   }

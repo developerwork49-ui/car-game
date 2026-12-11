@@ -12,7 +12,8 @@ import { buildRidge } from './ridgeMesh.js';
 import { WORLD_SEED } from '../config.js';
 
 export class World {
-  constructor(scene, renderer, quality) {
+  constructor(scene, renderer, quality, assets = null) {
+    this.assets = assets;
     this.scene = scene;
     this.renderer = renderer;
     this.quality = quality;

@@ -103,7 +103,10 @@ log "dexing"
 "${D8_CMD[@]}" --release --min-api 24 --lib "$ANDROID_JAR" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 
 log "packaging"
+# Already-compressed formats are stored as-is (-0) so they stream straight
+# out of the APK without a second inflate.
 "$AAPT" package -f -M "$MANIFEST" -S "$RES" -A "$OUT/assets" -I "$ANDROID_JAR" \
+  -0 glb -0 ktx2 -0 bin -0 wasm -0 png -0 jpg \
   -F "$OUT/unaligned.apk"
 (cd "$OUT/dex" && "$AAPT" add "$OUT/unaligned.apk" classes.dex >/dev/null)
 

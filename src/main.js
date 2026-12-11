@@ -33,6 +33,8 @@ import { MapRenderer } from './ui/minimap.js';
 import { Hud } from './ui/hud.js';
 import { TouchControls } from './ui/touch.js';
 import { Menus } from './ui/menus.js';
+import { assets } from './assets/assets.js';
+import { loadVehicleLibrary } from './vehicle/vehicleLibrary.js';
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
@@ -87,8 +89,13 @@ class Game {
 
   async init(onProgress) {
     if (!this.renderer.capabilities.isWebGL2) throw new Error('This device needs WebGL 2 support');
-    this.world = new World(this.scene, this.renderer, this.quality);
+    this.assets = assets;
+    this.world = new World(this.scene, this.renderer, this.quality, assets);
     const steps = [
+      ['Loading art assets', async () => {
+        await assets.init(this.renderer, { textureTier: this.quality.textureTier || '1k' });
+        await loadVehicleLibrary(assets, CARS, TRAFFIC_TYPES);
+      }],
       ...this.world.steps(),
       ['Waking the city', () => {
         this.env = this.world.env;
@@ -188,7 +195,7 @@ class Game {
       onProgress(steps[i][0], i / steps.length);
       await nextFrame();
       const t0 = performance.now();
-      steps[i][1]();
+      await steps[i][1]();
       this.loadTimings[steps[i][0]] = Math.round(performance.now() - t0);
     }
     this.scene.updateMatrixWorld(true);

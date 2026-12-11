@@ -36,6 +36,7 @@ export const QUALITY = {
     maxPixelRatio: 2.0,
     minPixelRatio: 0.7,
     drawDistance: 900,
+    clearcoat: true,
     traffic: 30,
     pedestrians: 48,
     antialias: true,

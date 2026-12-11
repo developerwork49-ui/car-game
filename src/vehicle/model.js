@@ -2,6 +2,8 @@
 // every car is ~2-4k triangles generated at startup from a few numbers.
 //
 // Local frame: car faces -z, origin at the centre of gravity on the ground.
+import { vehicleLibrary } from './vehicleLibrary.js';
+import { vehicleMaterials, buildVehicleRig, vehicleTrafficGeometry } from './carAsset.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -296,7 +298,9 @@ export function carMaterials(envMap) {
 /**
  * Detailed player car as a THREE.Group with handles for animation.
  */
-export function buildPlayerCar(spec, color, envMap) {
+export function buildPlayerCar(spec, color, envMap, opts = {}) {
+  const prep = vehicleLibrary.player.get(spec.id);
+  if (prep) return buildAssetPlayerCar(prep, spec, color, envMap, opts);
   const zOffset = (spec.b - spec.a) / 2;
   const parts = buildCarParts(spec.body, spec.dims, { zOffset, electric: spec.electric });
   const mats = carMaterials(envMap);
@@ -337,29 +341,71 @@ export function buildPlayerCar(spec, color, envMap) {
   return { root, body, wheels, mats, parts, zOffset, interior };
 }
 
+/** Player car from a prepared CC0 model (see carAsset.js). */
+function buildAssetPlayerCar(prep, spec, color, envMap, opts) {
+  const mats = vehicleMaterials(envMap, color, { clearcoat: !!opts.clearcoat });
+  const rig = buildVehicleRig(prep, mats);
+  const { root, body, wheels } = rig;
+  const met = prep.metrics;
+  const interior = buildInterior(met.cabin, spec, { paint: mats.paint });
+  interior.group.visible = false;
+  body.add(interior.group);
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(met.width * 1.2, met.length * 1.1), blobMaterial());
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.set(0, 0.03, (met.noseZ + met.tailZ) / 2);
+  blob.renderOrder = 1;
+  root.add(blob);
+  const parts = { noseZ: met.noseZ, tailZ: met.tailZ, lightY: met.lightY, exhaust: met.exhaust, cabin: met.cabin };
+  return { root, body, wheels, mats, parts, zOffset: 0, interior, asset: true };
+}
+
 // Dashboard, instrument binnacle with a live needle, and a steering wheel.
-function buildInterior(cabin, spec) {
+function buildInterior(cabin, spec, opts = {}) {
+  // Laid out around the driver's eye point so it works for any body shape.
   const group = new THREE.Group();
-  const dark = new THREE.MeshLambertMaterial({ color: 0x2b2d33, emissive: 0x0d0e11 });
-  const trimMat = new THREE.MeshLambertMaterial({ color: 0x3a3d45, emissive: 0x101116 });
-  // Headliner hides the painted roof's underside from inside.
-  const roofLen = cabin.roofRZ - cabin.roofFZ + 0.3;
-  const headliner = new THREE.Mesh(new THREE.BoxGeometry(cabin.width * 0.82, 0.02, roofLen), new THREE.MeshLambertMaterial({ color: 0x4a4740 }));
-  headliner.position.set(0, cabin.roofY - 0.085, (cabin.roofFZ + cabin.roofRZ) / 2);
-  group.add(headliner);
   const W = cabin.width;
   const driverX = -W * 0.22;
-  const dashZ = cabin.wsZ + 0.45;
-  const dashY = cabin.beltY + 0.02;
-  // Dashboard slab under the windscreen.
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(W * 0.92, 0.16, 0.6), dark);
-  dash.position.set(0, dashY, dashZ);
-  group.add(dash);
-  // Binnacle hood over the gauges.
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.22), trimMat);
-  hood.position.set(driverX, dashY + 0.13, dashZ + 0.12);
-  group.add(hood);
-  // Gauge face (canvas texture) and needle.
+  const eyeY = Math.min(cabin.roofY - 0.13, cabin.beltY + 0.3);
+  const wsZ = cabin.wsZ;
+  const eyeZ = wsZ + 0.98;
+  const dashTop = cabin.beltY - 0.03;
+  const leather = new THREE.MeshStandardMaterial({ color: 0x4a443c, roughness: 0.7, metalness: 0, emissive: 0x0c0b0a });
+  const plastic = new THREE.MeshStandardMaterial({ color: 0x33363c, roughness: 0.55, metalness: 0.05, emissive: 0x08090a });
+  const soft = new THREE.MeshStandardMaterial({ color: 0x6a655c, roughness: 0.9, emissive: 0x111010 });
+  const satin = new THREE.MeshStandardMaterial({ color: 0x8a8d93, roughness: 0.35, metalness: 0.8 });
+  const box = (w, h, d, x, y, z, mat, rx = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.rotation.x = rx;
+    group.add(m);
+    return m;
+  };
+  // Headliner and door cards hide the body shell's inner faces.
+  const roofLen = cabin.roofRZ - cabin.roofFZ + 0.4;
+  box(W * 0.9, 0.02, roofLen, 0, cabin.roofY - 0.05, (cabin.roofFZ + cabin.roofRZ) / 2, soft);
+  for (const sx of [-1, 1]) {
+    box(0.05, 0.42, eyeZ + 0.9 - wsZ, sx * (W / 2 - 0.06), dashTop - 0.2, (wsZ + eyeZ + 0.9) / 2, plastic);
+    box(0.07, 0.05, 0.4, sx * (W / 2 - 0.08), dashTop - 0.02, eyeZ - 0.05, satin); // door handle trim
+  }
+  // Dashboard: top slab sloping to the windscreen, lower fascia.
+  const dashDepth = eyeZ - 0.62 - wsZ;
+  box(W * 0.94, 0.06, dashDepth, 0, dashTop - 0.03, wsZ + dashDepth / 2, plastic, 0.08);
+  box(W * 0.94, 0.3, 0.08, 0, dashTop - 0.2, wsZ + dashDepth, plastic);
+  // Centre console + stack with a glowing screen.
+  box(0.26, 0.3, 0.9, 0, dashTop - 0.38, eyeZ - 0.2, plastic);
+  box(0.24, 0.32, 0.06, 0, dashTop - 0.16, wsZ + dashDepth + 0.02, plastic, -0.25);
+  const screen = box(0.2, 0.12, 0.01, 0, dashTop - 0.1, wsZ + dashDepth + 0.055, new THREE.MeshBasicMaterial({ color: 0x1a3a5a }), -0.25);
+  screen.material.color.setRGB(0.12, 0.3, 0.5);
+  // Seats (driver mostly out of view, passenger seat visible to the side).
+  for (const sx of [-1, 1]) {
+    const x = sx * Math.abs(driverX);
+    box(0.5, 0.12, 0.5, x, dashTop - 0.48, eyeZ + 0.1, leather);
+    box(0.5, 0.62, 0.12, x, dashTop - 0.12, eyeZ + 0.38, leather, -0.18);
+    box(0.28, 0.2, 0.1, x, dashTop + 0.3, eyeZ + 0.46, leather, -0.18);
+  }
+  // Gauge binnacle with canvas faces and live needles.
+  const binZ = eyeZ - 0.72;
+  box(0.5, 0.07, 0.2, driverX, dashTop + 0.05, binZ - 0.04, plastic);
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 128;
@@ -388,41 +434,61 @@ function buildInterior(cabin, spec) {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.22), new THREE.MeshBasicMaterial({ map: tex }));
-  face.position.set(driverX, dashY + 0.07, dashZ + 0.215);
-  face.rotation.x = -0.35;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.2), new THREE.MeshBasicMaterial({ map: tex }));
+  face.position.set(driverX, dashTop - 0.02, binZ + 0.07);
+  face.rotation.x = -0.25;
   group.add(face);
-  const needleGeo = new THREE.BoxGeometry(0.006, 0.075, 0.004).translate(0, 0.0375, 0);
+  const needleGeo = new THREE.BoxGeometry(0.006, 0.07, 0.004).translate(0, 0.035, 0);
   const needleMat = new THREE.MeshBasicMaterial({ color: 0xff5a3a });
   const needles = [];
-  for (const ox of [-0.105, 0.105]) {
+  for (const ox of [-0.0965, 0.0935]) {
     const n = new THREE.Mesh(needleGeo, needleMat);
-    n.position.set(ox * (0.44 / 0.44), 0.0, 0.003);
+    n.position.set(ox, -0.006, 0.003);
     face.add(n);
     needles.push(n);
   }
-  needles[0].position.set(-0.106, 0.0, 0.003);
-  needles[1].position.set(0.103, 0.0, 0.003);
-  // Steering wheel.
+  // Steering column + wheel (rim, three spokes, boss), tilted towards the driver.
   const wheelPivot = new THREE.Group();
-  wheelPivot.position.set(driverX, dashY + 0.02, dashZ + 0.38);
-  wheelPivot.rotation.x = -0.5;
+  wheelPivot.position.set(driverX, eyeY - 0.36, eyeZ - 0.5);
+  wheelPivot.rotation.x = -0.42;
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.32, 10).rotateX(Math.PI / 2).translate(0, 0, -0.18), plastic);
+  wheelPivot.add(col);
   const wheel = new THREE.Group();
-  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 6, 24), dark));
-  for (const a of [0, Math.PI * 0.5, Math.PI]) {
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.03, 0.02), trimMat);
-    sp.position.set(Math.cos(a + Math.PI / 2 * 0) * 0.085 * (a === Math.PI * 0.5 ? 0 : Math.cos(a)), a === Math.PI * 0.5 ? -0.085 : 0, 0);
-    if (a === Math.PI * 0.5) sp.rotation.z = Math.PI / 2;
+  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.02, 8, 32), leather));
+  for (const a of [0, Math.PI, -Math.PI / 2]) {
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.028, 0.018), satin);
+    sp.position.set(Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0);
+    sp.rotation.z = a;
     wheel.add(sp);
   }
-  wheel.add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 10).rotateX(Math.PI / 2), trimMat));
+  wheel.add(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.045, 14).rotateX(Math.PI / 2), plastic));
   wheelPivot.add(wheel);
   group.add(wheelPivot);
+  // Mirrors: rear-view inside, door mirrors outside (housings in body colour).
+  const mirrorMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 1, roughness: 0.05 });
+  const rv = new THREE.Group();
+  rv.position.set(0, cabin.roofY - 0.085, wsZ + 0.42);
+  const rvBody = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.03), plastic);
+  const rvGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.048), mirrorMat);
+  rvGlass.position.z = 0.019;
+  rv.add(rvBody, rvGlass);
+  rv.rotation.y = -0.12;
+  group.add(rv);
+  for (const sx of [-1, 1]) {
+    const m = new THREE.Group();
+    m.position.set(sx * (W / 2 + 0.07), dashTop + 0.08, wsZ + 0.12);
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.08), opts.paint || plastic);
+    const glassM = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.09), mirrorMat);
+    glassM.position.z = 0.041;
+    m.add(housing, glassM);
+    m.rotation.y = sx * 0.25;
+    group.add(m);
+  }
   return {
     group,
     wheel,
     needles,
-    head: new THREE.Vector3(driverX, cabin.beltY + 0.27, cabin.roofFZ + 0.62),
+    head: new THREE.Vector3(driverX, eyeY, eyeZ),
   };
 }
 
@@ -448,7 +514,9 @@ export function blobMaterial() {
  * instance), glass dark, tyres black, lights coloured. Wheels baked in.
  */
 export function buildTrafficGeometry(body, dims) {
-  const parts = buildCarParts(body, dims, { zOffset: 0, lod: 1 });
+  const prep = vehicleLibrary.traffic.get(body);
+  if (prep) return { geometry: vehicleTrafficGeometry(prep, { keepPaint: body === 'police' }), parts: null, asset: true };
+  const parts = buildCarParts(body === 'police' ? 'sedan' : body, dims, { zOffset: 0, lod: 1 });
   const col = (g, hex) => {
     const c = new THREE.Color(hex);
     const n = g.attributes.position.count;

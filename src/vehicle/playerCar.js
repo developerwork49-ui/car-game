@@ -51,7 +51,7 @@ export class PlayerCar {
     this.color = color;
     p.setSpec(spec);
     p.reset(keep.x, keep.z, keep.yaw);
-    this.model = buildPlayerCar(spec, color, this.envMap);
+    this.model = buildPlayerCar(spec, color, this.envMap, { clearcoat: this.quality.name === 'high' || this.quality.clearcoat });
     this.scene.add(this.model.root);
     if (this.quality.shadows) this.model.root.traverse((o) => { if (o.isMesh && o !== this.model.root) o.castShadow = o.castShadow || false; });
   }
@@ -156,14 +156,23 @@ export class PlayerCar {
     const night = shared.uNight.value;
     const on = this.lightsOn || night > 0.35;
     const braking = p.brakeOut > 0.1 && p.speed > 0.3;
-    const tail = m.mats.taillight.color;
-    if (braking) tail.setRGB(2.4, 0.15, 0.1);
-    else if (on) tail.setRGB(1.0, 0.05, 0.04);
-    else tail.setRGB(0.35, 0.03, 0.03);
-    const head = m.mats.headlight.color;
-    if (on) head.setRGB(2.2, 2.1, 1.8);
-    else head.setRGB(0.75, 0.75, 0.72);
-    if (p.gear < 0) tail.setRGB(1.6, 1.4, 1.4);
+    if (m.asset) {
+      // PBR lamps: emissive strength drives brightness (bloom picks it up).
+      const tl = m.mats.taillight;
+      const hl = m.mats.headlight;
+      if (p.gear < 0) { tl.emissive.setRGB(1, 0.92, 0.9); tl.emissiveIntensity = 2.2; }
+      else { tl.emissive.setRGB(1, 0.08, 0.04); tl.emissiveIntensity = braking ? 3.2 : on ? 1.2 : 0.12; }
+      hl.emissiveIntensity = on ? 3.0 : 0;
+    } else {
+      const tail = m.mats.taillight.color;
+      if (braking) tail.setRGB(2.4, 0.15, 0.1);
+      else if (on) tail.setRGB(1.0, 0.05, 0.04);
+      else tail.setRGB(0.35, 0.03, 0.03);
+      const head = m.mats.headlight.color;
+      if (on) head.setRGB(2.2, 2.1, 1.8);
+      else head.setRGB(0.75, 0.75, 0.72);
+      if (p.gear < 0) tail.setRGB(1.6, 1.4, 1.4);
+    }
 
     // Glow sprites follow the lamp positions (only visible at night via uNight).
     {
@@ -205,6 +214,13 @@ export class PlayerCar {
 
   setCockpit(on) {
     this.model.interior.group.visible = on;
+    if (this.model.asset) {
+      // From inside: see out through the glass, and see pillars/roof from behind.
+      const mats = this.model.mats;
+      mats.glass.opacity = on ? 0.12 : 0.86;
+      mats.paint.side = on ? THREE.DoubleSide : THREE.FrontSide;
+      mats.paint.needsUpdate = true;
+    }
   }
 
   get position() {

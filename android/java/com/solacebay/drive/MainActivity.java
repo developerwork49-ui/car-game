@@ -10,9 +10,16 @@ import android.os.Vibrator;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.net.Uri;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -24,7 +31,49 @@ import android.webkit.WebViewClient;
  * lifecycle pause/resume).
  */
 public class MainActivity extends Activity {
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String ORIGIN = "https://" + HOST;
     private WebView webView;
+
+    /** Serves files from the APK's assets/ folder for https://appassets.androidplatform.net/... */
+    private class AssetClient extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            if (!HOST.equals(uri.getHost())) return null;
+            String path = uri.getPath();
+            if (path == null || path.contains("..")) return notFound();
+            if (path.startsWith("/")) path = path.substring(1);
+            try {
+                InputStream in = getAssets().open(path);
+                Map<String, String> headers = new HashMap<String, String>();
+                headers.put("Access-Control-Allow-Origin", "*");
+                headers.put("Cache-Control", "no-cache");
+                return new WebResourceResponse(mime(path), mime(path).startsWith("text") ? "utf-8" : null, 200, "OK", headers, in);
+            } catch (IOException e) {
+                return notFound();
+            }
+        }
+
+        private WebResourceResponse notFound() {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<String, String>(), null);
+        }
+    }
+
+    private static String mime(String path) {
+        String p = path.toLowerCase();
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".js")) return "text/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".json")) return "application/json";
+        if (p.endsWith(".wasm")) return "application/wasm";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".glb")) return "model/gltf-binary";
+        if (p.endsWith(".ktx2")) return "image/ktx2";
+        return "application/octet-stream";
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,7 +104,7 @@ public class MainActivity extends Activity {
         // Keep the HUD layout stable regardless of the system font-size setting.
         s.setTextZoom(100);
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new AssetClient());
         webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -72,7 +121,9 @@ public class MainActivity extends Activity {
         });
         setContentView(webView);
         hideSystemUi();
-        webView.loadUrl("file:///android_asset/www/index.html");
+        // Served from a virtual https origin (see AssetClient) so fetch(),
+        // WebAssembly and workers work - they are blocked on file:// URLs.
+        webView.loadUrl(ORIGIN + "/www/index.html");
     }
 
     private void hideSystemUi() {
