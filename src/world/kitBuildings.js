@@ -127,61 +127,88 @@ function extract(scene) {
   return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), cls, size: [size.x, size.y, size.z], hasGlass };
 }
 
-/** Growable typed-array builder for one chunk/LOD. */
+/**
+ * One chunk/LOD: placements are queued, then written straight into
+ * preallocated typed arrays (no per-vertex array pushes — keeps loading fast
+ * on phones). Colours and material ids are stored as normalized bytes.
+ */
 class ChunkGeo {
   constructor() {
-    this.pos = [];
-    this.nrm = [];
-    this.uv = [];
-    this.col = [];
-    this.mat = [];
+    this.jobs = [];
+    this.verts = 0;
+  }
+  add(src, place, surf, tint) {
+    this.jobs.push({ src, place, surf, tint });
+    this.verts += src.cls.length * 3;
   }
   build() {
+    const n = this.verts;
+    const pos = new Float32Array(n * 3);
+    const nrm = new Float32Array(n * 3);
+    const uv = new Float32Array(n * 2);
+    const col = new Uint8Array(n * 3);
+    const mat = new Float32Array(n * 2);
+    let v = 0;
+    const nm = new THREE.Matrix3();
+    for (const { src, place, surf, tint } of this.jobs) {
+      const e = place.elements;
+      nm.getNormalMatrix(place);
+      const ne = nm.elements;
+      const tw = tint.map((c) => Math.round(Math.min(1, c / 1.3) * 255));
+      const tt = [Math.round(0.82 / 1.3 * 255), Math.round(0.82 / 1.3 * 255), Math.round(0.8 / 1.3 * 255)];
+      const tg = [196, 196, 196];
+      for (let t = 0; t < src.cls.length; t++) {
+        let k = src.cls[t];
+        if (k === CLS.wall && !src.hasGlass && surf.windows && Math.abs(src.nrm[t * 9 + 1]) < 0.5) k = CLS.windowWall;
+        const layer = k === CLS.roof ? surf.roof : k === CLS.trim ? LAYER.concrete : surf.wall;
+        const tc = k === CLS.wall || k === CLS.windowWall ? tw : k === CLS.trim ? tt : tg;
+        for (let j = 0; j < 3; j++, v++) {
+          const o = (t * 3 + j) * 3;
+          const x = src.pos[o];
+          const y = src.pos[o + 1];
+          const z = src.pos[o + 2];
+          const px = e[0] * x + e[4] * y + e[8] * z + e[12];
+          const py = e[1] * x + e[5] * y + e[9] * z + e[13];
+          const pz = e[2] * x + e[6] * y + e[10] * z + e[14];
+          const a = src.nrm[o];
+          const b = src.nrm[o + 1];
+          const c = src.nrm[o + 2];
+          let nx = ne[0] * a + ne[3] * b + ne[6] * c;
+          let ny = ne[1] * a + ne[4] * b + ne[7] * c;
+          let nz = ne[2] * a + ne[5] * b + ne[8] * c;
+          const l = Math.hypot(nx, ny, nz) || 1;
+          nx /= l; ny /= l; nz /= l;
+          pos[v * 3] = px; pos[v * 3 + 1] = py; pos[v * 3 + 2] = pz;
+          nrm[v * 3] = nx; nrm[v * 3 + 1] = ny; nrm[v * 3 + 2] = nz;
+          // Box-projected UVs in world metres (the shader divides by tile size).
+          const ax = Math.abs(nx);
+          const ay = Math.abs(ny);
+          const az = Math.abs(nz);
+          if (ay > ax && ay > az) { uv[v * 2] = px; uv[v * 2 + 1] = pz; }
+          else if (ax > az) { uv[v * 2] = pz * Math.sign(nx); uv[v * 2 + 1] = py; }
+          else { uv[v * 2] = -px * Math.sign(nz); uv[v * 2 + 1] = py; }
+          col[v * 3] = tc[0]; col[v * 3 + 1] = tc[1]; col[v * 3 + 2] = tc[2];
+          mat[v * 2] = layer; mat[v * 2 + 1] = k;
+        }
+      }
+    }
+    this.jobs = null;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('aMat', new THREE.Float32BufferAttribute(this.mat, 2));
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    // Tints up to 1.3x are stored /1.3 and restored by the material colour.
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
+    g.setAttribute('aMat', new THREE.BufferAttribute(mat, 2));
     g.computeBoundingSphere();
     return g;
   }
 }
 
-const tmpP = new THREE.Vector3();
-const tmpN = new THREE.Vector3();
-
-/** Append one placed building to a chunk geometry. */
-function bake(dst, src, place, surf, tint) {
-  const m = place;
-  const nm = new THREE.Matrix3().getNormalMatrix(m);
-  for (let t = 0; t < src.cls.length; t++) {
-    let k = src.cls[t];
-    if (k === CLS.wall && !src.hasGlass && surf.windows && Math.abs(src.nrm[t * 9 + 1]) < 0.5) k = CLS.windowWall;
-    const layer = k === CLS.roof ? surf.roof : k === CLS.trim ? LAYER.concrete : surf.wall;
-    const tc = k === CLS.wall || k === CLS.windowWall ? tint : k === CLS.trim ? [0.82, 0.82, 0.8] : [1, 1, 1];
-    for (let j = 0; j < 3; j++) {
-      const o = (t * 3 + j) * 3;
-      tmpP.set(src.pos[o], src.pos[o + 1], src.pos[o + 2]).applyMatrix4(m);
-      tmpN.set(src.nrm[o], src.nrm[o + 1], src.nrm[o + 2]).applyMatrix3(nm).normalize();
-      dst.pos.push(tmpP.x, tmpP.y, tmpP.z);
-      dst.nrm.push(tmpN.x, tmpN.y, tmpN.z);
-      // Box-projected UVs in world metres (the shader divides by tile size).
-      const ax = Math.abs(tmpN.x);
-      const ay = Math.abs(tmpN.y);
-      const az = Math.abs(tmpN.z);
-      if (ay > ax && ay > az) dst.uv.push(tmpP.x, tmpP.z);
-      else if (ax > az) dst.uv.push(tmpP.z * Math.sign(tmpN.x), tmpP.y);
-      else dst.uv.push(-tmpP.x * Math.sign(tmpN.z), tmpP.y);
-      dst.col.push(tc[0], tc[1], tc[2]);
-      dst.mat.push(layer, k);
-    }
-  }
-}
-
 /** The shared building material (texture arrays + night windows). */
 export function kitMaterial(arrays, shared) {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+  // color 1.3 undoes the /1.3 headroom of the byte vertex colours.
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, color: new THREE.Color(1.3, 1.3, 1.3) });
   mat.name = 'kit-buildings';
   const tiles = arrays.sizes.map((s) => s);
   mat.onBeforeCompile = (sh) => {
@@ -327,8 +354,8 @@ export async function buildKitBuildings(plan, layout, assets, quality) {
     const tint = c.map((v) => clamp(0.55 + 0.45 * (v / lum), 0.6, 1.25));
     const place = new THREE.Matrix4().compose(new THREE.Vector3(b.x, 0, b.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot), new THREE.Vector3(swap ? sz : sx, sy, swap ? sx : sz));
     const ch = chunkOf(b.x, b.z);
-    bake(ch.lods[0], model.lods[0], place, surf, tint);
-    bake(ch.lods[1], model.lods[1], place, surf, tint);
+    ch.lods[0].add(model.lods[0], place, surf, tint);
+    ch.lods[1].add(model.lods[1], place, surf, tint);
     ch.count++;
     placed.push({ id: model.id, x: b.x, z: b.z, h: model.size[1] * sy, x0: b.x - b.w / 2 - 0.3, x1: b.x + b.w / 2 + 0.3, z0: b.z - b.d / 2 - 0.3, z1: b.z + b.d / 2 + 0.3 });
   }

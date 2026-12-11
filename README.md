@@ -2,7 +2,9 @@
 
 An original open-world driving game for Android phones. You drive freely through a living coastal city at golden hour. It aims for the freedom and atmosphere of big open-world games, and keeps the precise, satisfying car handling of mobile driving games.
 
-**The whole game is an APK of about 265 KB.** Every building, road, car, tree, sound effect and music track is generated in code when the game starts. No art or audio files are shipped.
+**Version 1.1** replaces the code-generated placeholder art with **real CC0 assets**: Quaternius car models, Kenney and Quaternius kit buildings with photo-scanned PBR walls, Poly Haven HDRI skies and PBR road/ground textures, CC0 palms, trees and street lights. The world now stays visible to the horizon (1–1.7 km haze), and steering reaches a real 35–40° lock with a ±450° wheel. Sound and music are still generated in code. Sources and licences for every asset: [docs/ASSET_REPORT.md](docs/ASSET_REPORT.md).
+
+> **Status:** tested headlessly (software rendering) and with unit tests. **Not yet play-tested on a real phone** — see [What still needs a real phone](#what-still-needs-a-real-phone).
 
 | | |
 |---|---|
@@ -11,7 +13,7 @@ An original open-world driving game for Android phones. You drive freely through
 | ![Solace Overlook](docs/screenshots/05-overlook.jpg) | ![Rain on Meridian Avenue](docs/screenshots/06-rain.jpg) |
 | ![Garage](docs/screenshots/07-garage.jpg) | ![City map](docs/screenshots/08-map.jpg) |
 
-*Captured from the real game in headless Chromium with software rendering. Real GPUs render it smoother and sharper.*
+*Captured from the real game in headless Chromium with software rendering (SwiftShader) — no GPU texture filtering quality, no MSAA on Low. Real GPUs render it smoother and sharper.*
 
 ## What's in the game
 
@@ -58,17 +60,35 @@ src/
   world/              layout (road graph, districts), cityPlan (buildings/props), ground raster,
                       collision grid, environment (sky, day-night, ocean, hills), roads, buildings
                       (facade shader), props (instanced), hillroad + ridgeMesh (Ridge Drive),
-                      life (gulls, boats, Ferris wheel, sign), weather, env map, distance culler
+                      life (gulls, boats, Ferris wheel, sign), weather, env map, distance culler,
+                      kitBuildings (CC0 buildings + texture-array PBR), lod (LOD manager),
+                      skyHdri (HDRI day cycle), surfaces (PBR ground), vegetation (CC0 trees/lights)
   camera/             chase / cockpit / cinematic rig, title sequence
-  vehicle/            specs, physics (pure JS), procedural car models, player car, effects
+  assets/             runtime asset loader (GLTF + KTX2 + meshopt, logged fallbacks)
+  vehicle/            specs, physics, steering (lock/taper/±450° wheel), CC0 car rigs (carAsset,
+                      vehicleLibrary), cockpit interior, player car, effects
   traffic/            lane graph + signals, AI traffic (IDM), pedestrians, signal hardware
   audio/              procedural engine/SFX/ambience, generative radio
   gameplay/           jobs, GPS routing (A*), postcards, speed traps, hill climb, style scoring, markers
   ui/                 HUD, touch controls, menus, minimap
 android/              ~150-line Java WebView shell (fullscreen, haptics, lifecycle, back button)
-scripts/              build-web.mjs (esbuild), build-apk.sh (Gradle-free APK), shot.mjs (headless screenshots)
+scripts/              build-web.mjs (esbuild), build-apk.sh (Gradle-free APK), shot.mjs (headless screenshots),
+                      fetch-assets / build-assets / assets-mirror / asset-report (art pipeline)
+assets/               lock.json (pinned sources) + mirror.json; raw/ and build/ are generated, not in git
 tests/                node:test unit + soak tests (physics, world, lanes, routing, jobs, traffic flow)
 ```
+
+### Art pipeline (no Blender, no Gradle)
+
+```bash
+npm run assets       # = fetch-assets (CC0 sources, SHA-256 pinned in assets/lock.json)
+                     #   + build-assets (glTF-Transform/meshopt LODs, toktx KTX2 textures,
+                     #     HDR -> sky panoramas + env maps, catalog.json)
+node scripts/asset-report.mjs              # regenerate docs/ASSET_REPORT.md
+node scripts/assets-mirror.mjs restore     # or: fetch the processed assets from the release mirror
+```
+
+`build-assets` needs `toktx` from [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) (arm64 and x86-64 builds exist). Binary art is **not committed to git**: the sources are pinned by URL and SHA-256, and the processed set is mirrored as a GitHub Release file (`assets-v1`) whose SHA-256 is pinned in `assets/mirror.json`. CI uses the mirror because one source CDN rejects datacenter IPs. No Git LFS (its 1 GB/month free bandwidth would break clones and CI).
 
 ### Why this stack
 
@@ -78,9 +98,21 @@ tests/                node:test unit + soak tests (physics, world, lanes, routin
   - geometry merged per chunk, with GPU instancing for every repeated object
   - distance and frustum culling
   - a single shadow-casting light that follows the player
-  - shader-generated windows (no textures)
+  - KTX2/Basis textures that stay compressed on the GPU; meshopt-compressed GLBs
+  - LOD chunks with box impostors to the horizon; CC0 vegetation only near the camera
   - dynamic resolution scaling
   - three quality presets, picked automatically
+
+## What still needs a real phone
+
+Everything below was **not** verified, because no Android device was available — only headless Chromium with software rendering:
+
+- **Steering feel** — the ±450° touch wheel and the speed taper are unit-tested (radius < 6 m at 10 km/h, taper, re-centring < 0.5 s) but not felt on a touchscreen.
+- **Camera** — chase lag, cockpit eye point and field of view.
+- **Audio mix** — unchanged from 1.0, but untested against the new visuals.
+- **Frame rate and thermals** — draw calls/triangles/texture memory are measured ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)); actual fps, heat and battery on a mid-range phone are not.
+- **Touch latency** of the WebView controls.
+- **Loading time** of the 145 MB of assets from the APK on phone storage.
 
 ## Building
 
@@ -91,6 +123,7 @@ npm install
 npm test             # unit + soak tests
 npm run dev          # dev server on http://127.0.0.1:8080
 npm run build        # production web bundle -> dist/
+npm run assets       # art assets (or: node scripts/assets-mirror.mjs restore)
 npm run apk          # signed debug APK -> build/SolaceBay-<version>.apk
 ```
 

@@ -3,6 +3,16 @@
 // 1.0 cars when an asset is unavailable.
 import { prepareVehicle } from './carAsset.js';
 
+// Player car id → catalog model id (silhouette matches the car's class).
+export const PLAYER_ASSET = {
+  pip: 'sedan_b', // compact hatch
+  marlin: 'sedan_a', // touring sedan
+  ridgeback: 'pickup', // pickup
+  bruiser: 'sports_c', // striped muscle car
+  vesper: 'sports_a', // sports coupe
+  volt: 'sports_b', // electric sports
+};
+
 // Traffic body type → catalog model id.
 export const TRAFFIC_ASSET = {
   sedan: 'sedan_a',
@@ -10,7 +20,7 @@ export const TRAFFIC_ASSET = {
   taxi: 'taxi',
   van: 'truck',
   pickup: 'pickup',
-  ev: 'sports_b',
+  ev: 'suv',
   coupe: 'sports_c',
   police: 'police',
 };
@@ -29,12 +39,11 @@ export const vehicleLibrary = {
 export async function loadVehicleLibrary(assets, cars, trafficTypes) {
   if (!assets.available) return vehicleLibrary;
   const models = assets.catalog.models;
-  const byCar = {};
-  for (const m of Object.values(models)) if (m.car) byCar[m.car] = m.id;
+  const byCar = PLAYER_ASSET;
   const jobs = [];
   for (const spec of cars) {
     const id = byCar[spec.id];
-    if (!id) continue;
+    if (!id || !models[id]) continue;
     jobs.push(assets.model(id).then((scene) => {
       if (!scene) return;
       try {

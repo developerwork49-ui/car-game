@@ -14,7 +14,7 @@ This document records the decisions behind the game: what was built, why, what w
   - the Ferris wheel's chasing lights at night
   - the "SOLACE BAY" letters on the hills
   - rain sheeting over the downtown canyon
-- **Originality:** every name, place, car, brand and asset is original and generated in code. The references (GTA V's sense of place and Dr. Driving's precise, approachable handling) shaped the *feel*, not the content.
+- **Originality:** every name, place and brand is original. Since 1.1 the cars, buildings, trees, street lights, skies and ground textures are **CC0 assets** (Quaternius, Kenney, Poly Haven — see `docs/ASSET_REPORT.md`); nothing comes from GTA or any commercial game. The references (GTA V's sense of place and Dr. Driving's precise, approachable handling) shaped the *feel*, not the content.
 
 ## 2. Pillars → features
 
@@ -24,7 +24,7 @@ This document records the decisions behind the game: what was built, why, what w
 | **The city is alive** | Lane-following AI traffic with signals; pedestrians; gulls, boats, a ferry, a plane; day–night cycle; rain showers with thunder; lit windows and streetlights at night; honking when blocked |
 | **Exploring is its own reward** | 9 districts with distinct architecture; 12 postcard spots; 6 speed traps; drift and near-miss rewards; landmarks to steer by; photo mode |
 | **Light, satisfying structure** | 4 job types (Taxi, Parcel Rush, Precision Park, Street Sprint) with medals and tips; cash → 6 cars + paint |
-| **Runs on ordinary phones** | ~265 KB APK, procedural everything, instancing, culling, dynamic resolution, quality presets |
+| **Runs on ordinary phones** | KTX2 GPU-compressed textures, meshopt geometry, chunk LODs + impostors, instancing, dynamic resolution with a 30 fps floor, quality presets |
 
 ## 3. The key technical decision: procedural web tech instead of a big engine
 
@@ -42,15 +42,57 @@ The trade-off is honest. A procedural, stylised city can't match GTA V's hand-au
 
 The Android Gradle Plugin needs 1.5–2 GB of RAM, and its `aapt2` binary is x86_64-only, so it can't run on an ARM Chromebook. `scripts/build-apk.sh` calls the SDK tools directly: aapt → javac → d8 → aapt → zipalign → apksigner. It runs locally on ARM (Debian packages) and in GitHub Actions (stock SDK). GitHub Actions also serves as the cloud build: every push to `main` produces the APK as an artifact.
 
+## 3b. Visual direction since 1.1: "stylised-real"
+
+Player feedback on 1.0: cars looked like boxes, buildings like cardboard, the
+world faded out a few hundred metres away, and the steering wheel barely
+turned. 1.1 answers each point:
+
+| Feedback | 1.1 answer |
+|---|---|
+| Box cars | Quaternius CC0 car models (sedans, hatch, SUV, pickup, sports, taxi, police, truck) with separate steerable wheels, creased smooth normals, clear-coat paint (High), reflective glass, emissive lamps; a rebuilt cockpit (dashboard, live gauges, wheel + column, seats, door cards, console, mirrors). |
+| Cardboard buildings | Kenney City Kit / Suburban + Quaternius kit meshes on every lot (851 placements), turned to face the street, wearing **photo-scanned PBR** walls/roofs from a KTX2 texture array (plaster, brick, facade tiles, concrete, corrugated iron, roof tiles), reflective glazing, lit offices at night. |
+| No draw distance | Poly Haven HDRI skies blended through the day; exponential haze tinted from the HDRI horizon; view distance 1.0 / 1.3 / 1.7 km (was 0.54–0.9); building impostors never vanish before the haze. |
+| Steering | `vehicle/steering.js`: 35–40° wheel lock, ±450° steering wheel, speed-sensitive taper, gamepad support (see §4). |
+
+**Why "stylised-real" and not photoreal:** the only freely usable (CC0) car and
+building models are low/mid-poly. Realism therefore comes from *materials and
+light* — scanned PBR surfaces, HDRI image-based lighting, reflections, haze —
+on clean, believable silhouettes. That is also what a mid-range phone can draw
+at 30 fps.
+
+**Why it runs on a mid-tier phone:**
+
+* All kit buildings in a 160 m chunk are merged into **one mesh and one
+  material** per LOD (the wall/roof/trim textures are layers of one KTX2 texture
+  array) → one draw call per chunk.
+* LOD0 kit mesh ≤ 160–300 m, LOD1 simplified kit mesh to ~2×, then the 1.0
+  window-shaded boxes as **impostors** out to the haze. Trees, palms and street
+  lights use CC0 meshes only in the camera's neighbourhood (chunk LOD) and the
+  1.0 low-poly meshes beyond. Traffic and parked cars use a simplified LOD1.
+* Textures are **KTX2/Basis**: transcoded on the device to ASTC/ETC2, they stay
+  compressed in GPU memory (≈ 4–8 bpp instead of 32).
+* Dynamic resolution targets 30 fps on Low/Medium and 60 fps on High.
+* Measured numbers per tier are in `docs/PERFORMANCE.md`.
+
+**APK size:** the brief suggested 0.7–1.2 GB. The 1.1 APK carries every asset
+that visibly improves the game (≈ 145 MB of processed art). We did not pad it:
+on a mid-range phone every byte of texture must also fit in GPU memory, and a
+1 GB WebView asset load would hurt start-up and stability. Where more data
+*would* help (8k skies, 4k building scans, more car models with interiors) is
+listed in the roadmap.
+
 ## 4. Systems overview
 
 - **World generation** (`world/layout.js`, `cityPlan.js`): a road graph with avenues and streets is subdivided into blocks. Blocks are split into lots by recursive BSP. Each district has its own building grammar: downtown podium-and-tower setbacks, midtown brick and office mid-rises, pitched-roof houses, warehouses and container yards, pastel hotels. The output is pure data, shared by the renderer, physics, AI, map and tests.
+- **Assets** (`assets/assets.js`, `scripts/*assets*.mjs`): manifest → pinned download → glTF-Transform/meshopt + toktx/KTX2 → `catalog.json`. Runtime loading is fault tolerant: any failed asset is logged and the 1.0 procedural version is used instead.
 - **Rendering** (`world/*.js`):
-  - Buildings are merged per 320 m chunk and drawn with one material. Window patterns are generated in the fragment shader (with Fresnel sky reflection, a sun glint, night-lit windows and storefronts), so no textures are needed.
-  - Props are GPU-instanced per chunk and distance-culled.
-  - The sky, ocean, rain and glows are small custom shaders.
-  - One shadow-casting light follows the player.
-  - Car paint and glass use a PMREM environment map painted from the current sky palette.
+  - Kit buildings (`kitBuildings.js`) merged per 160 m chunk, texture-array PBR material, LOD via `lod.js` (hysteresis, unit-tested). The 1.0 facade-shader boxes are the far impostor tier.
+  - HDRI sky (`skyHdri.js`): two panoramas blended by game hour (+ overcast in rain), rotated so the HDRI sun matches the game sun; the same blend feeds fog colour, hemisphere light and the PMREM environment map (`envmap.js`).
+  - PBR ground (`surfaces.js`): asphalt, pavers, grass, sand, concrete.
+  - Vegetation and street lights (`vegetation.js`): instanced CC0 meshes near the camera.
+  - One shadow-casting light follows the player (single cascade covering ±60–90 m; none on Low).
+  - Optional post (`core/post.js`): half-res bloom + ACES OutputPass (default on High).
 - **Vehicle physics** (`vehicle/physics.js`):
   - a dynamic bicycle model with Pacejka-style tyre curves and longitudinal load transfer
   - traction-limited drive with combined slip, so power oversteer works for RWD cars
@@ -67,7 +109,7 @@ The Android Gradle Plugin needs 1.5–2 GB of RAM, and its `aapt2` binary is x86
   - Plus tyre squeal, wind, surface rumble, impacts, ambience, weather, and a generative two-station radio.
 - **Gameplay** (`gameplay/*.js`): a job state machine, A* GPS, postcards, speed traps and style scoring.
 
-## 5. Performance budget (mobile)
+## 5. Performance budget (mobile) — 1.0 numbers; see docs/PERFORMANCE.md for 1.1
 
 | Item | Budget / approach |
 |---|---|
@@ -84,7 +126,10 @@ Quality presets (Low / Medium / High) are picked from `deviceMemory` and core co
 
 - **Walking on foot / entering buildings:** this needs character animation, an interaction system and interiors, which would multiply scope. Instead, getting into the car is staged as a moment: door sound, then push-to-start.
 - **Weapons, police and violence:** they don't fit the calm identity, and they bring rating and store-policy issues.
-- **Photoreal assets:** these conflict directly with the download-size and mid-range hardware goals.
+- **Photoreal assets:** these conflict directly with the mid-range hardware goal; 1.1 uses CC0 kit meshes with scanned PBR materials instead (§3b).
+- **Occlusion culling:** not implemented (frustum + distance + LOD only). Downtown street canyons would benefit; a baked block-visibility table is the next step.
+- **Cascaded shadow maps:** a single camera-following cascade (±60–90 m) is used; three.js' CSM needs per-material patching that conflicts with the custom building/foliage shaders.
+- **SSAO / planar wet-road reflections:** too expensive for the 30 fps floor; rain uses the 1.0 wet-sheen overlay.
 - **Multiplayer:** it needs servers and a backend. Out of scope for an offline first version.
 
 ## 7. Testing
@@ -100,9 +145,10 @@ Quality presets (Low / Medium / High) are picked from `deviceMemory` and core co
 
 ## 8. Roadmap (next steps, in priority order)
 
-1. **Playtest on real devices.** Tune steering sensitivity, camera lag and audio mix by feel. Add a frame-time overlay.
-2. **More hand-placed roads:** Ridge Drive (a spline road with elevation, terrain carved to fit, guard rails and slope physics) is the template. Next could be a coastal cliff road east, a tunnel and a freeway loop with traffic on spline lanes.
-3. **Car damage visuals** (dents and scuffs via vertex displacement) and a repair shop.
-4. **More job variety:** VIP limo (comfort plus timing), tow-truck missions, valet parking (Dr. Driving homage).
-5. **Release signing** with a private keystore kept in GitHub Secrets, plus an AAB for the Play Store (requires Gradle, so build in CI).
-6. **Optional Capacitor/TWA wrapper** if store requirements outgrow the minimal shell.
+1. **Playtest on real devices.** Tune steering sensitivity (±450° wheel), camera lag and audio mix by feel; verify thermal behaviour and the 30 fps floor on a mid-range phone.
+2. **Assets that would justify a larger download:** CC-BY or commissioned car models with modelled interiors; higher-poly hero buildings for landmarks; 8k HDRI skies on High; 2k building texture arrays on High.
+3. **More hand-placed roads:** Ridge Drive (a spline road with elevation, terrain carved to fit, guard rails and slope physics) is the template. Next could be a coastal cliff road east, a tunnel and a freeway loop with traffic on spline lanes.
+4. **Car damage visuals** (dents and scuffs via vertex displacement) and a repair shop.
+5. **More job variety:** VIP limo (comfort plus timing), tow-truck missions, valet parking (Dr. Driving homage).
+6. **Release signing** with a private keystore kept in GitHub Secrets, plus an AAB for the Play Store (requires Gradle, so build in CI).
+7. **Optional Capacitor/TWA wrapper** if store requirements outgrow the minimal shell.

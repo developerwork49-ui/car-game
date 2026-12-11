@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALL, VEHICLES, BUILDINGS, PROPS, HDRIS, SURFACES } from '../scripts/assets/manifest.mjs';
 import { CARS } from '../src/vehicle/specs.js';
+import { PLAYER_ASSET, TRAFFIC_ASSET } from '../src/vehicle/vehicleLibrary.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD = join(ROOT, 'assets/build');
@@ -36,6 +37,12 @@ test('manifest: all six player cars have a distinct vehicle model', () => {
   const used = VEHICLES.filter((v) => v.car).map((v) => v.car);
   for (const c of CARS) assert.ok(used.includes(c.id), `${c.id} has a model`);
   assert.equal(new Set(used).size, used.length, 'no model shared between player cars');
+});
+
+test('runtime car→model mapping agrees with the manifest', () => {
+  for (const v of VEHICLES.filter((x) => x.car)) assert.equal(PLAYER_ASSET[v.car], v.id, `${v.car} uses ${v.id}`);
+  const ids = new Set(VEHICLES.map((v) => v.id));
+  for (const id of [...Object.values(PLAYER_ASSET), ...Object.values(TRAFFIC_ASSET)]) assert.ok(ids.has(id), `${id} is in the manifest`);
 });
 
 test('lock file pins a SHA-256 for every downloaded file', () => {
