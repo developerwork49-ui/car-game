@@ -212,8 +212,9 @@ export class Traffic {
         this.agents.splice(i, 1);
       }
     }
-    // Spawn to keep the population up.
-    for (let k = 0; k < 4 && this.agents.length < this.max; k++) this.trySpawn(px, pz, 90, 250, camFwd);
+    // Spawn to keep the population up (thinner in the small hours).
+    const target = Math.round(this.max * (this.density ?? 1));
+    for (let k = 0; k < 4 && this.agents.length < target; k++) this.trySpawn(px, pz, 90, 250, camFwd);
 
     const pfx = -Math.sin(player.yaw);
     const pfz = -Math.cos(player.yaw);
@@ -225,7 +226,8 @@ export class Traffic {
       }
       const pathObj = this.pathOf(a);
       const lane = a.onConnector ? null : pathObj;
-      const vmax = (a.onConnector ? pathObj.speed : lane.speed) * a.desire;
+      // Drivers ease off in the rain.
+      const vmax = (a.onConnector ? pathObj.speed : lane.speed) * a.desire * (1 - 0.15 * (this.rain || 0));
       // ---- find the nearest obstacle ahead ----
       let gap = 1e9;
       let leadV = 0;

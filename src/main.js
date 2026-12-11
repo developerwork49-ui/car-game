@@ -811,6 +811,10 @@ class Game {
       const rain = this.weather.update(dt, this.camera, { x: p.vx, z: p.vz });
       this.env.rain = rain;
       p.wet = rain;
+      this.traffic.rain = rain;
+      // Fewer cars between 1am and 5am.
+      const h = this.hour;
+      this.traffic.density = h >= 1 && h < 5 ? 0.45 : h >= 0 && h < 1 ? 0.7 : h >= 5 && h < 6 ? 0.7 : 1;
       this.audio.setRain(rain);
       for (const e of this.weather.events) {
         if (e.type === 'thunder') this.audio.thunder(e.delay);

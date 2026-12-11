@@ -120,6 +120,13 @@ export class Jobs {
       offer.pay = dest ? Math.round(150 + Math.hypot(dest.x - start.x, dest.z - start.z) * 0.75) : 300;
       offer.title = `${offer.name} needs a ride`;
       offer.desc = `Pick up ${offer.name} in ${DISTRICTS[start.district].name}. Smooth driving earns a bigger tip.`;
+      if (r.chance(0.3)) {
+        // VIP fare: double pay, but they cancel if the ride gets rough.
+        offer.vip = true;
+        offer.pay *= 2;
+        offer.title = `VIP: ${offer.name}`;
+        offer.desc = `A very important client. Double fare, but keep comfort above 55% or they walk.`;
+      }
     } else if (kind === 'delivery') {
       const stops = [];
       let from = start;
@@ -289,6 +296,7 @@ export class Jobs {
           }
           if (ax < 2 && ay < 2 && p.speed > 8 && Math.random() < dt * 0.02) this.say(job, 'smooth');
           job.comfort = clamp(job.comfort, 0, 100);
+          if (job.offer.vip && job.comfort < 55) return this.finish(false, `${job.offer.name} got out in disgust`);
           if (dist < 7 && slow) {
             const tip = Math.round(job.offer.pay * 0.6 * (job.comfort / 100) ** 1.5);
             return this.finish(true, `${job.offer.name} paid the fare`, job.offer.pay + tip, { tip, comfort: Math.round(job.comfort) });

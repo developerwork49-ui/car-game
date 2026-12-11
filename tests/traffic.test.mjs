@@ -103,3 +103,21 @@ test('hill climb times a run from the start line to the overlook', async () => {
   assert.equal(ev.medal, 'gold');
   assert.ok(ev.cash === HILL_CLIMB.rewards.gold && save.climb.best > 30);
 });
+
+test('VIP fare is cancelled when comfort collapses', () => {
+  const plan = buildCityPlan(layout, 20261211);
+  const jobs = new Jobs(layout, graph, plan, new RNG(3));
+  let vip = null;
+  for (let k = 0; k < 30 && !vip; k++) {
+    jobs.refreshOffers(0, 0);
+    vip = jobs.offers.find((o) => o.kind === 'taxi' && o.vip);
+  }
+  assert.ok(vip, 'a VIP offer appears');
+  let result = null;
+  jobs.on((e) => { if (e.type === 'finish') result = e.result; });
+  const car = { x: vip.start.x, z: vip.start.z, speed: 0, ax: 0, ay: 0 };
+  jobs.start(vip, car);
+  jobs.update(0.1, car, { impact: 0, curb: 0 });
+  for (let i = 0; i < 5 && !result; i++) jobs.update(0.1, { ...car, x: car.x + 50 }, { impact: 12, curb: 0 });
+  assert.ok(result && !result.success);
+});
