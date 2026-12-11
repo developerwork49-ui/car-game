@@ -46,11 +46,12 @@ function splitLots(rng, rect, minLot, maxLot, out, depth = 0) {
 
 export function buildCityPlan(layout, seed) {
   const rng = new RNG(seed);
+  planLot.towerDone = false; // one Meridian Tower per city
   const boxes = []; // rendered building volumes
   const roofs = []; // gable roofs {x,z,w,d,y,h,axis,color}
   const colliders = []; // AABBs {x0,z0,x1,z1}
   const circles = []; // round colliders {x,z,r}
-  const props = { lamps: [], trees: [], palms: [], benches: [], fountains: [], ponds: [], cranes: [], hydrants: [], parkedCars: [] };
+  const props = { lamps: [], trees: [], palms: [], benches: [], fountains: [], ponds: [], cranes: [], hydrants: [], parkedCars: [], umbrellas: [], lifeguards: [] };
   const lights = []; // decorative point emitters (neon signs etc) {x,y,z,color}
   const bays = []; // parking bays {x,z,yaw,w,d,lot,occupied}
 
@@ -88,6 +89,23 @@ export function buildCityPlan(layout, seed) {
   }
 
   planStreetFurniture(layout, rng, props, circles);
+  // Sunset Beach: umbrella clusters and lifeguard towers on the sand.
+  {
+    const brng = new RNG(seed ^ 0xbeac);
+    for (let x = XS[3] + 40; x < XS[11] + 40; x += brng.float(28, 46)) {
+      if (Math.abs(x - 430) < 30) continue; // leave the Ferris wheel clear
+      const n = brng.int(2, 5);
+      const cz = COAST_Z + 30 + brng.float(0, 18);
+      for (let k = 0; k < n; k++) {
+        props.umbrellas.push({ x: x + brng.float(-6, 6), z: cz + brng.float(-4, 4), c: brng.int(0, 5), tilt: brng.float(-0.15, 0.15) });
+      }
+    }
+    for (const x of [90, 330, 590]) {
+      props.lifeguards.push({ x, z: COAST_Z + 52 });
+      circles.push({ x, z: COAST_Z + 52, r: 1.6 });
+    }
+  }
+
   // Landmark: the Sunset Beach Ferris wheel (legs are solid).
   props.ferris = { x: 430, z: 352, r: 19, rot: 1.05 };
   {
@@ -190,6 +208,27 @@ function planLot(rng, district, lot, addBox, roofs, props, circles, lights) {
   const w = lw - margin * 2;
   const d = ld - margin * 2;
   if (w < 6 || d < 6) return;
+
+  if (district === 'downtown' && !planLot.towerDone && Math.abs(cx - 75) < 22 && Math.abs(cz + 190) < 25 && lw > 20 && ld > 20) {
+    // Meridian Tower: the city's signature skyscraper.
+    planLot.towerDone = true;
+    const w = lw - 2.4;
+    const d = ld - 2.4;
+    const glass = { style: STYLE.glass, color: [0.3, 0.42, 0.5], floorH: 3.6, bay: 2.4 };
+    addBox({ x: cx, z: cz, w, d, y: 0, h: 14, style: STYLE.office, color: [0.78, 0.74, 0.68], seed: rng.next(), floorH: 4.6, bay: 4 });
+    let y = 14;
+    const tiers = [[0.86, 70], [0.74, 60], [0.6, 46], [0.46, 26]];
+    for (const [k, th] of tiers) {
+      addBox({ ...glass, x: cx, z: cz, w: w * k, d: d * k, y, h: th, seed: rng.next(), collide: false });
+      y += th;
+      // Setback ledge in a lighter trim colour.
+      addBox({ x: cx, z: cz, w: w * k + 0.6, d: d * k + 0.6, y: y - 0.8, h: 0.8, style: STYLE.solid, color: [0.85, 0.83, 0.78], seed: 0, floorH: 100, bay: 100, collide: false });
+    }
+    addBox({ x: cx, z: cz, w: w * 0.3, d: d * 0.3, y, h: 10, style: STYLE.solid, color: [0.82, 0.8, 0.76], seed: 0, floorH: 100, bay: 100, collide: false });
+    addBox({ x: cx, z: cz, w: 0.9, d: 0.9, y: y + 10, h: 34, style: STYLE.solid, color: [0.75, 0.75, 0.78], seed: 0, floorH: 100, bay: 100, collide: false });
+    lights.push({ x: cx, y: y + 44, z: cz, color: 0xff2020, blink: true });
+    return;
+  }
 
   if (district === 'downtown') {
     const dist = Math.hypot(cx - DOWNTOWN_CENTER.x, cz - DOWNTOWN_CENTER.z);

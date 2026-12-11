@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { shared, createWaterMaterial } from './environment.js';
 import { BOUNDS } from './cityPlan.js';
 import { WEST_SHORE_X, SHORE_Z, CURB_H } from './layout.js';
+import { beachHeight } from './ground.js';
 import { RNG } from '../core/rng.js';
 
 const CHUNK = 260;
@@ -278,6 +279,39 @@ export function buildProps(plan, quality) {
     e.set(0, it.rot, 0);
     s.set(1, 1, 1);
   }, { castShadow: shadow }));
+
+  // Beach umbrellas (canopy + pole + towel) with per-instance canopy colour.
+  if (props.umbrellas && props.umbrellas.length) {
+    const canopyCols = [0xe85a4a, 0xf2b630, 0x4ab0e8, 0x6ad07a, 0xf4f0e8, 0xe87ab0];
+    const umb = colored([
+      [at(new THREE.ConeGeometry(1.5, 0.6, 8, 1, true), 0, 2.4, 0), 0xffffff],
+      [at(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 4), 0, 1.2, 0), 0xdedad0],
+      [at(new THREE.BoxGeometry(0.8, 0.02, 1.8), 0.9, 0.05, 0.3), 0xffffff],
+    ]);
+    const umbMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    const sandY = (z) => Math.max(beachHeight(z), -0.8);
+    group.add(instanced(umb, umbMat, props.umbrellas, (it, p, e, s, col) => {
+      p.set(it.x, sandY(it.z), it.z);
+      e.set(it.tilt, it.x * 0.7, 0);
+      s.set(1, 1, 1);
+      col.setHex(canopyCols[it.c % canopyCols.length]);
+      return { color: true };
+    }));
+    const tower = colored([
+      [at(new THREE.BoxGeometry(0.15, 2.4, 0.15), -0.9, 1.2, -0.9), 0xf4f0e8],
+      [at(new THREE.BoxGeometry(0.15, 2.4, 0.15), 0.9, 1.2, -0.9), 0xf4f0e8],
+      [at(new THREE.BoxGeometry(0.15, 2.4, 0.15), -0.9, 1.2, 0.9), 0xf4f0e8],
+      [at(new THREE.BoxGeometry(0.15, 2.4, 0.15), 0.9, 1.2, 0.9), 0xf4f0e8],
+      [at(new THREE.BoxGeometry(2.3, 1.5, 2.1), 0, 3.15, 0), 0xe8574e],
+      [at(new THREE.ConeGeometry(1.8, 0.8, 4), 0, 4.3, 0).rotateY(Math.PI / 4), 0xf2c14e],
+      [at(new THREE.BoxGeometry(0.5, 0.06, 2.4), 0, 1.2, 1.6).rotateX(-0.6), 0xdedad0],
+    ]);
+    group.add(instanced(tower, lit, props.lifeguards, (it, p, e, s) => {
+      p.set(it.x, sandY(it.z), it.z);
+      e.set(0, Math.PI, 0);
+      s.set(1, 1, 1);
+    }));
+  }
 
   // Fountain and pond share the ocean shader with fresher colours.
   const pondMat = createWaterMaterial(0x1d4a3a, 0x3a7a6a);
