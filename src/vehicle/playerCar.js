@@ -12,6 +12,8 @@ import { shared } from '../world/environment.js';
 import { glowMaterial } from '../world/props.js';
 
 const STEP = 1 / PHYSICS_HZ;
+// Enough sub-steps to stay real-time down to ~13 fps (main loop clamps dt to 75 ms).
+const MAX_STEPS = 10;
 
 export class PlayerCar {
   constructor(scene, spec, color, envMap, quality) {
@@ -79,7 +81,7 @@ export class PlayerCar {
     this.events.curb = 0;
     this.accum += dt;
     let steps = 0;
-    while (this.accum >= STEP && steps < 8) {
+    while (this.accum >= STEP && steps < MAX_STEPS) {
       const type = world.ground.typeAt(p.x, p.z);
       this.surfaceType = type;
       p.surface = SURFACES[SURF_NAMES[type]];
@@ -99,7 +101,7 @@ export class PlayerCar {
       this.accum -= STEP;
       steps++;
     }
-    if (steps === 8) this.accum = 0;
+    if (steps === MAX_STEPS) this.accum = 0;
 
     // Ground height under the car (curb bumps feed the suspension).
     const gh = world.ground.heightAt(p.x, p.z);

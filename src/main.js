@@ -408,6 +408,9 @@ class Game {
     this.state = 'intro';
     this.startBtn.classList.remove('hidden', 'cranking');
     this.startBtn.querySelector('small').textContent = this.isTouch ? 'TAP' : 'ENTER';
+    // Pedals are live straight away: pressing GAS starts the engine and the
+    // car pulls away the moment it catches if the pedal is still held.
+    this.touch.show(this.isTouch);
   }
 
   startEngine() {
@@ -439,6 +442,7 @@ class Game {
 
   enterDrive() {
     this.state = 'drive';
+    this.cranking = false;
     this.startBtn.classList.add('hidden');
     this.hud.show(true);
     this.hud.setCash(this.save.cash);
@@ -500,6 +504,7 @@ class Game {
     if (this.prevState === 'intro') {
       this.state = 'intro';
       this.startBtn.classList.remove('hidden');
+      this.touch.show(this.isTouch);
       return;
     }
     this.state = 'drive';
@@ -763,7 +768,8 @@ class Game {
   start() {
     let last = performance.now();
     const loop = (now) => {
-      const dt = Math.min((now - last) / 1000, 0.05);
+      // Up to 75 ms per frame stays real-time (no slow motion below 20 fps).
+      const dt = Math.min((now - last) / 1000, 0.075);
       last = now;
       try {
         this.frame(dt);
@@ -903,6 +909,7 @@ class Game {
     const player = this.player;
     const p = player.physics;
     const driving = this.state === 'drive';
+    if (this.state === 'intro' && this.input.state.throttle > 0.1) this.startEngine();
     const input = driving ? this.input.state : { throttle: 0, brake: 0, steer: 0, handbrake: true };
     // ---- physics ----
     const camFwd = { x: -Math.sin(this.rig.yaw), z: -Math.cos(this.rig.yaw) };

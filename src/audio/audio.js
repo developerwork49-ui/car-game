@@ -280,10 +280,11 @@ export class AudioSystem {
       // Electric "ready" chime.
       this.tone(660, 0.12, 'sine', 0.25, 0);
       this.tone(990, 0.2, 'sine', 0.2, 0.12);
-      setTimeout(() => onCatch && onCatch(), 350);
+      setTimeout(() => onCatch && onCatch(), 200);
       return;
     }
-    const dur = 0.75 + Math.random() * 0.3;
+    // Short, punchy crank: the car is drivable within half a second.
+    const dur = 0.38 + Math.random() * 0.12;
     const o = ctx.createOscillator();
     o.type = 'sawtooth';
     o.frequency.setValueAtTime(140, t);

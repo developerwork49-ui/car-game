@@ -71,6 +71,7 @@ export class VehiclePhysics {
     this.load = 0;
     this.limiter = false;
     this.shiftEvent = 0; // +1 up, -1 down for one frame
+    this.boosting = false;
   }
 
   get forwardX() { return -Math.sin(this.yaw); }
@@ -141,6 +142,18 @@ export class VehiclePhysics {
     if (!this.engineOn) throttle = 0;
     // Reverse is limited to a sensible manoeuvring speed (~25 km/h).
     if (this.gear < 0 && -vxB > 7) throttle = 0;
+    // Pulling away: a car that came to rest in a high gear (hard stop, crash)
+    // drops straight into first instead of downshifting one gear at a time
+    // with a dead shift pause each - the throttle must bite immediately.
+    if (this.gear > 1 && Math.abs(vxB) < 1.5) {
+      this.gear = 1;
+      this.shiftTimer = 0;
+    }
+    if (throttle > 0.05 && Math.abs(vxB) < 3 && this.shiftTimer > 0) this.shiftTimer = 0;
+    // Electronic speed limiter (hypercar tops out at exactly its rated speed).
+    if (s.vmax && vxB > s.vmax) throttle = 0;
+    // Nitro: extra thrust while the boost is lit (see Nitro in gameplay).
+    const boost = this.engineOn && this.gear > 0 && input.boost ? (s.boost || 1) : 0;
 
     // ---- steering: speed-sensitive lock and rate ----
     this.steerInput = clamp(input.steer, -1, 1);
@@ -165,7 +178,8 @@ export class VehiclePhysics {
     const idle = s.idle || 0;
     if (!s.electric) {
       // Slipping clutch at launch keeps revs up.
-      const launch = idle + throttle * (s.peakRpm * 0.55 - idle);
+      // Launch revs near the torque peak so the car pulls away crisply.
+      const launch = idle + throttle * (s.peakRpm * 0.8 - idle);
       if (this.gear === 1 || this.gear === -1) engineRpm = Math.max(engineRpm, launch);
       engineRpm = Math.max(engineRpm, idle);
     }
@@ -181,6 +195,8 @@ export class VehiclePhysics {
       }
     }
     let driveForce = driveTorque * ratio * 0.86 / s.dims.wheelR;
+    // Nitro adds a fixed thrust (fraction of the car's weight), even mid-shift.
+    if (boost > 0 && vxB < (s.vmax || Infinity)) driveForce += boost * m * GRAVITY * 0.42;
     // Engine braking when off throttle.
     if (throttle < 0.05 && this.gear !== 0 && !s.electric) {
       driveForce -= Math.sign(vxB) * Math.min(Math.abs(vxB) * 40, engineRpm / s.redline * m * 0.9);
@@ -295,6 +311,7 @@ export class VehiclePhysics {
     const targetRpm = s.electric ? Math.abs(wheelOmega * ratio) * 60 / (2 * Math.PI) : engineRpm;
     this.rpm = lerp(this.rpm, this.engineOn ? targetRpm : 0, clamp(dt * 18, 0, 1));
     this.throttleOut = throttle;
+    this.boosting = boost > 0;
     this.brakeOut = brake;
     this.load = clamp(throttle * (this.shiftTimer > 0 ? 0.2 : 1), 0, 1);
     this.wheelRot += wheelOmega * dt;

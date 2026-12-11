@@ -54,3 +54,23 @@ test('handbrake induces a slide at speed', () => {
   for (let i = 0; i < 120; i++) { p.step(dt, { throttle: 0.4, brake: 0, steer: 0.8, handbrake: true }); maxLat = Math.max(maxLat, Math.abs(p.lateralSpeed)); }
   assert.ok(maxLat > 2, `rear steps out (${maxLat.toFixed(1)} m/s)`);
 });
+
+// Throttle response: the car must visibly move within a fraction of a second
+// of the pedal going down - from rest in first gear and after a crash stop
+// that leaves the gearbox in a high gear.
+for (const spec of CARS) {
+  test(`${spec.id}: pulls away within 0.3 s of the throttle`, () => {
+    const p = new VehiclePhysics(spec);
+    run(p, 0.3, { throttle: 1 });
+    assert.ok(p.speed * 3.6 > 4, `>4 km/h after 0.3 s (got ${(p.speed * 3.6).toFixed(1)})`);
+    // Crash stop: kill the velocity while in a high gear, then floor it.
+    run(p, 6, { throttle: 1 });
+    p.vx = p.vz = 0;
+    p.r = 0;
+    p.gear = Math.max(1, spec.gears.length - 1);
+    p.shiftTimer = 0.2;
+    run(p, 0.3, { throttle: 1 });
+    assert.equal(p.gear, 1, 'drops straight into first');
+    assert.ok(p.speed * 3.6 > 4, `>4 km/h 0.3 s after a crash stop (got ${(p.speed * 3.6).toFixed(1)})`);
+  });
+}
