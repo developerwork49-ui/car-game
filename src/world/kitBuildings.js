@@ -244,10 +244,14 @@ mat3 kitTangentFrame(vec3 eye_pos, vec3 surf_norm, vec2 uv) {
 float kLayer = floor(vMat.x + 0.5);
 float kCls = floor(vMat.y + 0.5);
 bool kGlass = kCls == 2.0;
+float kFar = 0.0;
 if (kCls == 5.0 && vWuv.y > 4.2) {
   // Procedural window grid (3.2 m bays, 3.6 m floors) on glazing-less kit walls.
-  vec2 f = fract(vec2(vWuv.x / 3.2, vWuv.y / 3.6));
-  if (f.x > 0.14 && f.x < 0.86 && f.y > 0.24 && f.y < 0.88) kGlass = true;
+  vec2 kc = vec2(vWuv.x / 3.2, vWuv.y / 3.6);
+  vec2 f = fract(kc);
+  // Fade the grid out once a window is only a few pixels (no shimmer).
+  kFar = smoothstep(0.1, 0.3, max(fwidth(kc.x), fwidth(kc.y)));
+  if (kFar < 0.5 && f.x > 0.14 && f.x < 0.86 && f.y > 0.24 && f.y < 0.88) kGlass = true;
 }
 bool kDoor = kCls == 3.0;
 float kTile = 3.0;
@@ -258,7 +262,7 @@ vec4 kA = texture(uWallA, vec3(kUv, kLayer));
 vec3 kN = texture(uWallN, vec3(kUv, kLayer)).xyz * 2.0 - 1.0;
 if (kGlass) diffuseColor.rgb *= vec3(0.05, 0.07, 0.09);
 else if (kDoor) diffuseColor.rgb *= kC.rgb * 0.35;
-else diffuseColor.rgb *= kC.rgb * mix(1.0, kA.r, 0.6);`)
+else diffuseColor.rgb *= kC.rgb * mix(1.0, kA.r, 0.6) * (1.0 - 0.38 * kFar);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = kGlass ? 0.07 : kA.g;`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
@@ -266,6 +270,7 @@ metalnessFactor = kGlass ? 0.85 : kA.b;`)
       .replace('#include <normal_fragment_maps>', `
 if (!kGlass) { normal = normalize(kitTangentFrame(-vViewPosition, normal, kUv) * kN); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (kFar > 0.0 && !kGlass) totalEmissiveRadiance += vec3(1.0, 0.75, 0.45) * 0.12 * kFar * uNight;
 if (kGlass && uNight > 0.01) {
   // Lit office floors / rooms: one random value per ~3 m window cell.
   // One random value per floor and ~8 m bay: whole rooms/offices light up.
@@ -276,7 +281,7 @@ if (kGlass && uNight > 0.01) {
   totalEmissiveRadiance += warm * lit * (0.35 + 0.35 * fract(r * 7.0));
 }`);
   };
-  mat.customProgramCacheKey = () => 'kit-buildings-v2';
+  mat.customProgramCacheKey = () => 'kit-buildings-v3';
   return mat;
 }
 

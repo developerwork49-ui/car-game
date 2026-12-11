@@ -6,7 +6,7 @@ CC0 1.0** (public-domain dedication): no attribution is legally required; the
 creators are credited here anyway.
 
 * Download total (raw sources): **268.38 MB**
-* Runtime total (what ships in the APK under `assets/`): **133.10 MB**
+* Runtime total (what ships in the APK under `assets/`): **145.89 MB**
 * Sources: Poly Pizza static CDN (Quaternius, Kenney models — each model page
   states "CC0 1.0"), Poly Haven (HDRIs, textures — all CC0).
 * Nothing was scraped from commercial games; no paid assets.
@@ -38,70 +38,70 @@ creators are credited here anyway.
 
 | id | asset | creator | source | licence | CC0 | download | runtime (all LODs) | triangles per LOD | used as |
 |---|---|---|---|---|---|---|---|---|---|
-| sedan_a | Car | Quaternius | [page](https://poly.pizza/m/Cz6yDaUcM9) | CC0 1.0 | ✅ | 161 KB | 61 KB | 2954 | player car **marlin**, traffic |
-| sedan_b | Car | Quaternius | [page](https://poly.pizza/m/unqqkULtRU) | CC0 1.0 | ✅ | 170 KB | 65 KB | 3124 | player car **pip**, traffic |
-| sports_a | Sports Car | Quaternius | [page](https://poly.pizza/m/1mkmFkAz5v) | CC0 1.0 | ✅ | 171 KB | 64 KB | 3148 | player car **vesper**, traffic |
-| sports_b | Sports Car | Quaternius | [page](https://poly.pizza/m/OyqKvX9xNh) | CC0 1.0 | ✅ | 167 KB | 64 KB | 3066 | player car **volt**, traffic |
-| sports_c | Sports Car | Quaternius | [page](https://poly.pizza/m/Gzj704DXdr) | CC0 1.0 | ✅ | 247 KB | 79 KB | 5802 | traffic |
-| suv | SUV | Quaternius | [page](https://poly.pizza/m/xsMtZhBkxL) | CC0 1.0 | ✅ | 177 KB | 67 KB | 3294 | player car **ridgeback**, traffic |
-| pickup | Pickup Truck | Quaternius | [page](https://poly.pizza/m/qn4grQgHm8) | CC0 1.0 | ✅ | 267 KB | 82 KB | 6432 | player car **bruiser**, traffic |
-| taxi | Taxi | Quaternius | [page](https://poly.pizza/m/x43lOScTpN) | CC0 1.0 | ✅ | 177 KB | 66 KB | 3278 | traffic |
-| police | Police Car | Quaternius | [page](https://poly.pizza/m/BwwnUrWGmV) | CC0 1.0 | ✅ | 176 KB | 68 KB | 3232 | traffic |
-| truck | Truck | Quaternius | [page](https://poly.pizza/m/cXw6oiFtZ8) | CC0 1.0 | ✅ | 319 KB | 92 KB | 7474 | traffic |
+| sedan_a | Car | Quaternius | [page](https://poly.pizza/m/Cz6yDaUcM9) | CC0 1.0 | ✅ | 161 KB | 77 KB | 2954 / 1070 | player car **marlin**, traffic |
+| sedan_b | Car | Quaternius | [page](https://poly.pizza/m/unqqkULtRU) | CC0 1.0 | ✅ | 170 KB | 82 KB | 3124 / 1133 | player car **pip**, traffic |
+| sports_a | Sports Car | Quaternius | [page](https://poly.pizza/m/1mkmFkAz5v) | CC0 1.0 | ✅ | 171 KB | 79 KB | 3148 / 1125 | player car **vesper**, traffic |
+| sports_b | Sports Car | Quaternius | [page](https://poly.pizza/m/OyqKvX9xNh) | CC0 1.0 | ✅ | 167 KB | 79 KB | 3066 / 1112 | player car **volt**, traffic |
+| sports_c | Sports Car | Quaternius | [page](https://poly.pizza/m/Gzj704DXdr) | CC0 1.0 | ✅ | 247 KB | 100 KB | 5802 / 2027 | player car **bruiser**, traffic |
+| suv | SUV | Quaternius | [page](https://poly.pizza/m/xsMtZhBkxL) | CC0 1.0 | ✅ | 177 KB | 83 KB | 3294 / 1189 | traffic |
+| pickup | Pickup Truck | Quaternius | [page](https://poly.pizza/m/qn4grQgHm8) | CC0 1.0 | ✅ | 267 KB | 104 KB | 6432 / 2244 | player car **ridgeback**, traffic |
+| taxi | Taxi | Quaternius | [page](https://poly.pizza/m/x43lOScTpN) | CC0 1.0 | ✅ | 177 KB | 81 KB | 3278 / 1190 | traffic |
+| police | Police Car | Quaternius | [page](https://poly.pizza/m/BwwnUrWGmV) | CC0 1.0 | ✅ | 176 KB | 86 KB | 3232 / 1179 | traffic |
+| truck | Truck | Quaternius | [page](https://poly.pizza/m/cXw6oiFtZ8) | CC0 1.0 | ✅ | 319 KB | 117 KB | 7474 / 2614 | traffic |
 
 ## Buildings
 
 | id | asset | creator | source | licence | CC0 | download | runtime (all LODs) | triangles per LOD |
 |---|---|---|---|---|---|---|---|---|
-| bld_00 | Low Building | Kenney | [page](https://poly.pizza/m/sObKC8Mio2) | CC0 1.0 | ✅ | 17 KB | 17 KB | 180 / 180 / 179 |
+| bld_00 | Low Building | Kenney | [page](https://poly.pizza/m/sObKC8Mio2) | CC0 1.0 | ✅ | 17 KB | 17 KB | 180 / 176 / 174 |
 | bld_01 | Low Wide | Kenney | [page](https://poly.pizza/m/7JLALjYTYz) | CC0 1.0 | ✅ | 17 KB | 17 KB | 194 / 170 / 170 |
-| bld_02 | Skyscraper | Kenney | [page](https://poly.pizza/m/JTsKOSB23Y) | CC0 1.0 | ✅ | 41 KB | 37 KB | 732 / 702 / 674 |
-| bld_03 | Low Building | Kenney | [page](https://poly.pizza/m/4RoPd9BkSx) | CC0 1.0 | ✅ | 16 KB | 17 KB | 178 / 162 / 162 |
-| bld_04 | Low Building | Kenney | [page](https://poly.pizza/m/BscTSjaMQ0) | CC0 1.0 | ✅ | 14 KB | 15 KB | 140 / 140 / 140 |
+| bld_02 | Skyscraper | Kenney | [page](https://poly.pizza/m/JTsKOSB23Y) | CC0 1.0 | ✅ | 41 KB | 36 KB | 732 / 652 / 548 |
+| bld_03 | Low Building | Kenney | [page](https://poly.pizza/m/4RoPd9BkSx) | CC0 1.0 | ✅ | 16 KB | 17 KB | 178 / 162 / 160 |
+| bld_04 | Low Building | Kenney | [page](https://poly.pizza/m/BscTSjaMQ0) | CC0 1.0 | ✅ | 14 KB | 15 KB | 140 / 140 / 136 |
 | bld_05 | Low Building | Kenney | [page](https://poly.pizza/m/XsFOzw8E5N) | CC0 1.0 | ✅ | 14 KB | 15 KB | 160 / 160 / 160 |
-| bld_06 | Low Building | Kenney | [page](https://poly.pizza/m/zfjlejAxB7) | CC0 1.0 | ✅ | 12 KB | 14 KB | 124 / 124 / 116 |
+| bld_06 | Low Building | Kenney | [page](https://poly.pizza/m/zfjlejAxB7) | CC0 1.0 | ✅ | 12 KB | 14 KB | 124 / 115 / 106 |
 | bld_07 | Low Building | Kenney | [page](https://poly.pizza/m/9fEKMpTsAi) | CC0 1.0 | ✅ | 12 KB | 14 KB | 128 / 128 / 128 |
-| bld_08 | Low Building | Kenney | [page](https://poly.pizza/m/AXFdNPAEc9) | CC0 1.0 | ✅ | 16 KB | 16 KB | 156 / 156 / 156 |
-| bld_09 | Low Wide | Kenney | [page](https://poly.pizza/m/DKgknsHjmr) | CC0 1.0 | ✅ | 12 KB | 15 KB | 124 / 124 / 124 |
-| bld_10 | Skyscraper | Kenney | [page](https://poly.pizza/m/BwEXdOoUSO) | CC0 1.0 | ✅ | 60 KB | 50 KB | 986 / 728 / 656 |
-| bld_11 | Skyscraper | Kenney | [page](https://poly.pizza/m/jIRx0AhYOR) | CC0 1.0 | ✅ | 35 KB | 35 KB | 572 / 568 / 533 |
-| bld_12 | Skyscraper | Kenney | [page](https://poly.pizza/m/PsPe0MzK0E) | CC0 1.0 | ✅ | 59 KB | 52 KB | 956 / 780 / 731 |
-| bld_13 | Small Building | Kenney | [page](https://poly.pizza/m/t9j9Lof5ul) | CC0 1.0 | ✅ | 36 KB | 31 KB | 548 / 540 / 528 |
-| bld_14 | Low Building | Kenney | [page](https://poly.pizza/m/dYEbYdPfJr) | CC0 1.0 | ✅ | 24 KB | 21 KB | 268 / 268 / 267 |
-| bld_15 | Small Building | Kenney | [page](https://poly.pizza/m/oB0Q00PidU) | CC0 1.0 | ✅ | 36 KB | 31 KB | 550 / 546 / 545 |
+| bld_08 | Low Building | Kenney | [page](https://poly.pizza/m/AXFdNPAEc9) | CC0 1.0 | ✅ | 16 KB | 16 KB | 156 / 156 / 155 |
+| bld_09 | Low Wide | Kenney | [page](https://poly.pizza/m/DKgknsHjmr) | CC0 1.0 | ✅ | 12 KB | 15 KB | 124 / 124 / 122 |
+| bld_10 | Skyscraper | Kenney | [page](https://poly.pizza/m/BwEXdOoUSO) | CC0 1.0 | ✅ | 60 KB | 49 KB | 986 / 679 / 590 |
+| bld_11 | Skyscraper | Kenney | [page](https://poly.pizza/m/jIRx0AhYOR) | CC0 1.0 | ✅ | 35 KB | 34 KB | 572 / 525 / 460 |
+| bld_12 | Skyscraper | Kenney | [page](https://poly.pizza/m/PsPe0MzK0E) | CC0 1.0 | ✅ | 59 KB | 50 KB | 956 / 722 / 661 |
+| bld_13 | Small Building | Kenney | [page](https://poly.pizza/m/t9j9Lof5ul) | CC0 1.0 | ✅ | 36 KB | 31 KB | 548 / 527 / 467 |
+| bld_14 | Low Building | Kenney | [page](https://poly.pizza/m/dYEbYdPfJr) | CC0 1.0 | ✅ | 24 KB | 21 KB | 268 / 264 / 260 |
+| bld_15 | Small Building | Kenney | [page](https://poly.pizza/m/oB0Q00PidU) | CC0 1.0 | ✅ | 36 KB | 31 KB | 550 / 545 / 478 |
 | bld_16 | Low Building | Kenney | [page](https://poly.pizza/m/tuieC1Pj0a) | CC0 1.0 | ✅ | 10 KB | 13 KB | 92 / 92 / 92 |
-| bld_17 | Small Building | Kenney | [page](https://poly.pizza/m/QjL4Fo9dU9) | CC0 1.0 | ✅ | 28 KB | 30 KB | 410 / 408 / 408 |
-| bld_18 | Small Building | Kenney | [page](https://poly.pizza/m/yLvnMqC9ZG) | CC0 1.0 | ✅ | 34 KB | 29 KB | 536 / 524 / 480 |
-| bld_19 | Small Building | Kenney | [page](https://poly.pizza/m/gyjF60t7CG) | CC0 1.0 | ✅ | 44 KB | 41 KB | 694 / 685 / 629 |
-| bld_20 | Large Building | Kenney | [page](https://poly.pizza/m/yKo7F36Qk2) | CC0 1.0 | ✅ | 58 KB | 47 KB | 950 / 912 / 781 |
-| bld_21 | Skyscraper | Kenney | [page](https://poly.pizza/m/XST1j6kYsL) | CC0 1.0 | ✅ | 30 KB | 28 KB | 456 / 394 / 357 |
-| bld_22 | Large Building | Kenney | [page](https://poly.pizza/m/sxXonOmtct) | CC0 1.0 | ✅ | 79 KB | 62 KB | 1388 / 1357 / 1131 |
-| bld_23 | Skyscraper | Kenney | [page](https://poly.pizza/m/obYD8hWLTZ) | CC0 1.0 | ✅ | 86 KB | 58 KB | 1578 / 1388 / 1189 |
-| bld_24 | Small Building | Kenney | [page](https://poly.pizza/m/Rq572hdKEz) | CC0 1.0 | ✅ | 43 KB | 36 KB | 660 / 659 / 623 |
-| bld_25 | Large Building | Kenney | [page](https://poly.pizza/m/JgGLJH2iXj) | CC0 1.0 | ✅ | 52 KB | 44 KB | 840 / 829 / 745 |
-| bld_26 | Large Building | Kenney | [page](https://poly.pizza/m/3IhrYZp6tP) | CC0 1.0 | ✅ | 94 KB | 68 KB | 1608 / 1501 / 1429 |
-| bld_27 | Large Building | Kenney | [page](https://poly.pizza/m/1bt4yYKmuK) | CC0 1.0 | ✅ | 81 KB | 60 KB | 1400 / 1387 / 1237 |
-| bld_28 | Large Building | Kenney | [page](https://poly.pizza/m/h7Jaq7bqMq) | CC0 1.0 | ✅ | 114 KB | 74 KB | 2138 / 2093 / 1668 |
-| bld_29 | Large Building | Kenney | [page](https://poly.pizza/m/ppwtREejXg) | CC0 1.0 | ✅ | 140 KB | 87 KB | 2364 / 2084 / 1960 |
-| bld_30 | House | Kenney | [page](https://poly.pizza/m/gAIES4rNfE) | CC0 1.0 | ✅ | 23 KB | 29 KB | 298 / 296 / 292 |
-| bld_31 | Two story house | Kenney | [page](https://poly.pizza/m/md92wqkDqS) | CC0 1.0 | ✅ | 47 KB | 42 KB | 776 / 766 / 646 |
-| bld_32 | Two story house | Kenney | [page](https://poly.pizza/m/hmXhiLDf8D) | CC0 1.0 | ✅ | 49 KB | 43 KB | 766 / 747 / 729 |
-| bld_33 | Two story house | Kenney | [page](https://poly.pizza/m/htvFgnVP4d) | CC0 1.0 | ✅ | 46 KB | 41 KB | 688 / 673 / 646 |
-| bld_34 | Two story house | Kenney | [page](https://poly.pizza/m/9N6ROCbmO1) | CC0 1.0 | ✅ | 37 KB | 36 KB | 580 / 570 / 533 |
-| bld_35 | Two story house | Kenney | [page](https://poly.pizza/m/sGgL4Nt7I7) | CC0 1.0 | ✅ | 40 KB | 38 KB | 630 / 616 / 611 |
-| bld_36 | Two story house | Kenney | [page](https://poly.pizza/m/QsF9E0PqyN) | CC0 1.0 | ✅ | 24 KB | 30 KB | 316 / 316 / 310 |
-| bld_37 | House | Kenney | [page](https://poly.pizza/m/7VSVwAg2T3) | CC0 1.0 | ✅ | 28 KB | 32 KB | 381 / 377 / 365 |
-| bld_38 | Big Building | Quaternius | [page](https://poly.pizza/m/AVCS8jUd2l) | CC0 1.0 | ✅ | 346 KB | 281 KB | 7004 / 6053 / 6053 |
+| bld_17 | Small Building | Kenney | [page](https://poly.pizza/m/QjL4Fo9dU9) | CC0 1.0 | ✅ | 28 KB | 30 KB | 410 / 408 / 360 |
+| bld_18 | Small Building | Kenney | [page](https://poly.pizza/m/yLvnMqC9ZG) | CC0 1.0 | ✅ | 34 KB | 29 KB | 536 / 479 / 445 |
+| bld_19 | Small Building | Kenney | [page](https://poly.pizza/m/gyjF60t7CG) | CC0 1.0 | ✅ | 44 KB | 41 KB | 694 / 598 / 574 |
+| bld_20 | Large Building | Kenney | [page](https://poly.pizza/m/yKo7F36Qk2) | CC0 1.0 | ✅ | 58 KB | 46 KB | 950 / 765 / 739 |
+| bld_21 | Skyscraper | Kenney | [page](https://poly.pizza/m/XST1j6kYsL) | CC0 1.0 | ✅ | 30 KB | 28 KB | 456 / 354 / 341 |
+| bld_22 | Large Building | Kenney | [page](https://poly.pizza/m/sxXonOmtct) | CC0 1.0 | ✅ | 79 KB | 58 KB | 1388 / 1151 / 1109 |
+| bld_23 | Skyscraper | Kenney | [page](https://poly.pizza/m/obYD8hWLTZ) | CC0 1.0 | ✅ | 86 KB | 54 KB | 1578 / 1150 / 889 |
+| bld_24 | Small Building | Kenney | [page](https://poly.pizza/m/Rq572hdKEz) | CC0 1.0 | ✅ | 43 KB | 35 KB | 660 / 603 / 548 |
+| bld_25 | Large Building | Kenney | [page](https://poly.pizza/m/JgGLJH2iXj) | CC0 1.0 | ✅ | 52 KB | 43 KB | 840 / 717 / 691 |
+| bld_26 | Large Building | Kenney | [page](https://poly.pizza/m/3IhrYZp6tP) | CC0 1.0 | ✅ | 94 KB | 67 KB | 1608 / 1390 / 1332 |
+| bld_27 | Large Building | Kenney | [page](https://poly.pizza/m/1bt4yYKmuK) | CC0 1.0 | ✅ | 81 KB | 59 KB | 1400 / 1248 / 1147 |
+| bld_28 | Large Building | Kenney | [page](https://poly.pizza/m/h7Jaq7bqMq) | CC0 1.0 | ✅ | 114 KB | 71 KB | 2138 / 1719 / 1627 |
+| bld_29 | Large Building | Kenney | [page](https://poly.pizza/m/ppwtREejXg) | CC0 1.0 | ✅ | 140 KB | 85 KB | 2364 / 1887 / 1822 |
+| bld_30 | House | Kenney | [page](https://poly.pizza/m/gAIES4rNfE) | CC0 1.0 | ✅ | 23 KB | 29 KB | 298 / 289 / 261 |
+| bld_31 | Two story house | Kenney | [page](https://poly.pizza/m/md92wqkDqS) | CC0 1.0 | ✅ | 47 KB | 41 KB | 776 / 630 / 610 |
+| bld_32 | Two story house | Kenney | [page](https://poly.pizza/m/hmXhiLDf8D) | CC0 1.0 | ✅ | 49 KB | 42 KB | 766 / 698 / 634 |
+| bld_33 | Two story house | Kenney | [page](https://poly.pizza/m/htvFgnVP4d) | CC0 1.0 | ✅ | 46 KB | 41 KB | 688 / 607 / 592 |
+| bld_34 | Two story house | Kenney | [page](https://poly.pizza/m/9N6ROCbmO1) | CC0 1.0 | ✅ | 37 KB | 35 KB | 580 / 514 / 477 |
+| bld_35 | Two story house | Kenney | [page](https://poly.pizza/m/sGgL4Nt7I7) | CC0 1.0 | ✅ | 40 KB | 38 KB | 630 / 608 / 521 |
+| bld_36 | Two story house | Kenney | [page](https://poly.pizza/m/QsF9E0PqyN) | CC0 1.0 | ✅ | 24 KB | 29 KB | 316 / 300 / 275 |
+| bld_37 | House | Kenney | [page](https://poly.pizza/m/7VSVwAg2T3) | CC0 1.0 | ✅ | 28 KB | 32 KB | 381 / 365 / 334 |
+| bld_38 | Big Building | Quaternius | [page](https://poly.pizza/m/AVCS8jUd2l) | CC0 1.0 | ✅ | 346 KB | 281 KB | 7004 / 6041 / 6005 |
 
 ## Vegetation & street props
 
 | id | asset | creator | source | licence | CC0 | download | runtime (all LODs) | triangles per LOD |
 |---|---|---|---|---|---|---|---|---|
-| palms | Palm Trees | Quaternius | [page](https://poly.pizza/m/VYslw9DEi6) | CC0 1.0 | ✅ | 1095 KB | 2116 KB | 1920 / 750 |
-| trees | Trees | Quaternius | [page](https://poly.pizza/m/etFGNvsiFv) | CC0 1.0 | ✅ | 3328 KB | 4960 KB | 32220 / 19247 |
-| maples | Maple Trees | Quaternius | [page](https://poly.pizza/m/iGFtQd0PJO) | CC0 1.0 | ✅ | 3277 KB | 5568 KB | 21086 / 11029 |
-| birches | Birch Trees | Quaternius | [page](https://poly.pizza/m/R7qMWzb7nk) | CC0 1.0 | ✅ | 4097 KB | 6239 KB | 27158 / 16526 |
-| pines | Pine Trees | Quaternius | [page](https://poly.pizza/m/w8ZaiYjK8C) | CC0 1.0 | ✅ | 2613 KB | 4838 KB | 10366 / 3814 |
+| palms | Palm Trees | Quaternius | [page](https://poly.pizza/m/VYslw9DEi6) | CC0 1.0 | ✅ | 1095 KB | 2111 KB | 1920 / 348 |
+| trees | Trees | Quaternius | [page](https://poly.pizza/m/etFGNvsiFv) | CC0 1.0 | ✅ | 3328 KB | 4818 KB | 32220 / 11924 |
+| maples | Maple Trees | Quaternius | [page](https://poly.pizza/m/iGFtQd0PJO) | CC0 1.0 | ✅ | 3277 KB | 5496 KB | 21086 / 6783 |
+| birches | Birch Trees | Quaternius | [page](https://poly.pizza/m/R7qMWzb7nk) | CC0 1.0 | ✅ | 4097 KB | 6062 KB | 27158 / 8186 |
+| pines | Pine Trees | Quaternius | [page](https://poly.pizza/m/w8ZaiYjK8C) | CC0 1.0 | ✅ | 2613 KB | 4815 KB | 10366 / 1857 |
 | bushes | Bushes | Quaternius | [page](https://poly.pizza/m/J2h3HrO356) | CC0 1.0 | ✅ | 462 KB | 421 KB | 1298 |
 | flower_bushes | Flower Bushes | Quaternius | [page](https://poly.pizza/m/1X06RgvSr6) | CC0 1.0 | ✅ | 334 KB | 325 KB | 580 |
 | rocks | Rocks | Quaternius | [page](https://poly.pizza/m/gYhoEOKItJ) | CC0 1.0 | ✅ | 3078 KB | 3019 KB | 2230 |
@@ -148,3 +148,4 @@ creators are credited here anyway.
 | corrugated | corrugated_iron | [page](https://polyhaven.com/a/corrugated_iron) | CC0 1.0 | ✅ | 3 m | 7.92 MB (2k JPG ×3) | 7.20 MB (KTX2 1k+2k) |
 | roof_tiles | roof_09 | [page](https://polyhaven.com/a/roof_09) | CC0 1.0 | ✅ | 3 m | 4.17 MB (2k JPG ×3) | 5.43 MB (KTX2 1k+2k) |
 | roof_grey | grey_roof_01 | [page](https://polyhaven.com/a/grey_roof_01) | CC0 1.0 | ✅ | 3 m | 3.95 MB (2k JPG ×3) | 6.30 MB (KTX2 1k+2k) |
+| *walls array* | 10 building surfaces as KTX2 texture arrays | – | CC0 1.0 | ✅ | – | (same sources) | 13.07 MB |

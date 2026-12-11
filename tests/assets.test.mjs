@@ -45,6 +45,23 @@ test('runtime car→model mapping agrees with the manifest', () => {
   for (const id of [...Object.values(PLAYER_ASSET), ...Object.values(TRAFFIC_ASSET)]) assert.ok(ids.has(id), `${id} is in the manifest`);
 });
 
+test('ASSET_REPORT.md lists the same player-car models as the code', () => {
+  const doc = readFileSync(join(ROOT, 'docs/ASSET_REPORT.md'), 'utf8');
+  for (const [car, id] of Object.entries(PLAYER_ASSET)) {
+    const row = doc.split('\n').find((l) => l.startsWith(`| ${id} |`));
+    assert.ok(row, `report row for ${id}`);
+    assert.match(row, new RegExp(`player car \\*\\*${car}\\*\\*`), `report: ${id} is used by ${car}`);
+  }
+  const tagged = [...doc.matchAll(/player car \*\*(\w+)\*\*/g)].map((m) => m[1]);
+  assert.equal(tagged.length, Object.keys(PLAYER_ASSET).length, 'no stale player-car tags in the report');
+});
+
+test('built catalog car tags match the runtime mapping', { skip: !haveBuild && 'assets/build not built (run npm run assets)' }, () => {
+  const cat = JSON.parse(readFileSync(catalogPath, 'utf8'));
+  const tags = Object.fromEntries(Object.values(cat.models).filter((m) => m.car).map((m) => [m.car, m.id]));
+  assert.deepEqual(tags, PLAYER_ASSET, 'rebuild assets (node scripts/build-assets.mjs) after changing manifest car tags');
+});
+
 test('lock file pins a SHA-256 for every downloaded file', () => {
   const lock = JSON.parse(readFileSync(join(ROOT, 'assets/lock.json'), 'utf8'));
   const want = [

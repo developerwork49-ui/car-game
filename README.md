@@ -103,6 +103,20 @@ node scripts/assets-mirror.mjs restore     # or: fetch the processed assets from
   - dynamic resolution scaling
   - three quality presets, picked automatically
 
+## Performance
+
+Draw calls and triangles per frame, read from `renderer.info` in headless Chromium (details, method and budgets: [docs/PERFORMANCE.md](docs/PERFORMANCE.md)). These are what the game submits to the GPU, not frame rates.
+
+| Tier | Downtown street | Coast Boulevard | Aerial (worst case) | GPU textures* | Target |
+|---|---|---|---|---|---|
+| Low | 103 calls / 262 k tris | 192 / 290 k | 164 / 437 k | 48 MB | 30 fps |
+| Medium | 115 / 336 k | 216 / 388 k | 195 / 571 k | 48 MB | 30 fps |
+| High | ~135 / ~400 k (est., TBD) | ~250 / ~460 k (est., TBD) | ~235 / ~690 k (est., TBD) | ~60 MB (est., TBD) | 60 fps on flagships |
+
+\* Estimate for ETC2/ASTC as transcoded on Android. **High-tier values are estimates, not yet measured.** Low and Medium sit within the ~150–250 draw calls and 300–600 k triangles that mid-range Android GPUs typically sustain at 30 fps. Load time on the Chromebook is about 18–25 s on Low. The runtime asset set is 146 MB.
+
+Car models (all Quaternius, CC0): Pip = compact car, Marlin = sedan, **Ridgeback = pickup truck**, **Bruiser = striped muscle car**, Vesper GT and Volt S = sports cars. The SUV model is traffic-only.
+
 ## What still needs a real phone
 
 Everything below was **not** verified, because no Android device was available — only headless Chromium with software rendering:
@@ -110,9 +124,9 @@ Everything below was **not** verified, because no Android device was available �
 - **Steering feel** — the ±450° touch wheel and the speed taper are unit-tested (radius < 6 m at 10 km/h, taper, re-centring < 0.5 s) but not felt on a touchscreen.
 - **Camera** — chase lag, cockpit eye point and field of view.
 - **Audio mix** — unchanged from 1.0, but untested against the new visuals.
-- **Frame rate and thermals** — draw calls/triangles/texture memory are measured ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)); actual fps, heat and battery on a mid-range phone are not.
+- **Frame rate and thermals** — draw calls/triangles/texture memory are measured for Low and Medium ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)); High-tier figures are still estimates (TBD), and actual fps, heat and battery on a mid-range phone are not measured.
 - **Touch latency** of the WebView controls.
-- **Loading time** of the 145 MB of assets from the APK on phone storage.
+- **Loading time** of the 146 MB of assets from the APK on phone storage.
 
 ## Building
 

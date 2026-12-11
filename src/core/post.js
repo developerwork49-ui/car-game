@@ -46,7 +46,15 @@ export class Post {
   }
 
   render(dt) {
-    if (this.enabled) this.composer.render(dt);
-    else this.renderer.render(this.scene, this.camera);
+    const info = this.renderer.info;
+    if (this.enabled) {
+      // Count every pass of the frame (scene + bloom + output) in renderer.info.
+      info.autoReset = false;
+      info.reset();
+      this.composer.render(dt);
+    } else {
+      info.autoReset = true;
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }
