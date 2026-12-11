@@ -404,7 +404,9 @@ export class Environment {
     if (quality.shadows) {
       this.sun.castShadow = true;
       this.sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
-      const s = quality.shadowMapSize >= 2048 ? 80 : 60;
+      // Shadowed area: High uses its 2048 map for sharper shadows over a
+      // slightly larger area, not a much larger one (fewer shadow casters).
+      const s = quality.shadowMapSize >= 2048 ? 64 : 60;
       const cam = this.sun.shadow.camera;
       cam.left = -s;
       cam.right = s;

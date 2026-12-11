@@ -48,6 +48,9 @@ export class Hud {
       radio: q('.radio-tag'), pcCard: q('.pc-card'), lines: q('.speedlines'), nitroFill: q('.nitro-bar i'), pcName: q('.pc-n'), pcReward: q('.pc-r'), rpm: q('.rpm'), gear: q('.gear'), num: q('.num'), unit: q('.unit'), pause: q('[data-act=pause]'),
     };
     this.miniCtx = this.$.mini.getContext('2d');
+    // Warm-up: the first minimap draw uploads the whole city image (~0.2 s
+    // on a slow device). Do it here, on the loading screen, not mid-drive.
+    if (this.map) this.map.drawMini(this.miniCtx, 150, 0, 0, 0, { zoom: 1.5 });
     this.lastCash = null;
     this.units = 'kmh';
     this.miniTimer = 0;

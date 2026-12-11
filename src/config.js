@@ -51,18 +51,21 @@ export const QUALITY = {
     // than Medium, but no 2x supersampling and only 2x MSAA under the bloom.
     maxPixelRatio: 1.6,
     minPixelRatio: 0.75,
-    drawDistance: 700,
+    // Object counts (props, traffic, draw distance) match Medium: on phones
+    // draw calls cost CPU time in the browser's GPU process; High spends its
+    // budget on resolution, shadows, textures and post instead.
+    drawDistance: 600,
     viewDistance: 1500,
     textureTier: '2k',
     bloom: true,
     msaa: 2,
     targetFps: 30,
-    lodNear: 170,
+    lodNear: 160,
     streamPad: 110,
-    propNear: 250,
+    propNear: 210,
     clearcoat: true,
-    traffic: 26,
-    pedestrians: 40,
+    traffic: 22,
+    pedestrians: 34,
     antialias: true,
     clouds: true,
     reflections: true,
