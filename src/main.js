@@ -29,6 +29,8 @@ import { Jobs, JOB_TYPES } from './gameplay/jobs.js';
 import { findRoute } from './gameplay/route.js';
 import { Discovery, Style, SpeedTraps, SPEED_TRAPS, POSTCARDS, HillClimb } from './gameplay/discovery.js';
 import { Marker, BayMarker } from './gameplay/markers.js';
+import { Nitro } from './gameplay/nitro.js';
+import { setWheelRotation } from './vehicle/steering.js';
 import { MapRenderer } from './ui/minimap.js';
 import { Hud } from './ui/hud.js';
 import { TouchControls } from './ui/touch.js';
@@ -150,6 +152,7 @@ class Game {
         this.jobs.refreshOffers(start.x, start.z);
         this.discovery = new Discovery(this.save);
         this.style = new Style();
+        this.nitro = new Nitro();
         this.traps = new SpeedTraps(this.save);
         this.climb = new HillClimb(this.save);
         this.addTrapMarkers();
@@ -193,6 +196,7 @@ class Game {
         });
         this.touch.setMode(this.save.settings.steering);
         this.input.sensitivity = this.save.settings.sensitivity;
+        setWheelRotation(this.save.settings.wheelRotation);
         this.startBtn = document.createElement('div');
         this.startBtn.className = 'start-btn hidden';
         this.startBtn.innerHTML = 'ENGINE<br>START<small>TAP</small>';
@@ -497,6 +501,9 @@ class Game {
     this.touch.show(false);
     this.startBtn.classList.add('hidden');
     this.input.touch.throttle = this.input.touch.brake = 0;
+    this.input.touch.boost = false;
+    this.rig.boost = false;
+    this.hud.nitro(this.nitro.tank, false);
     this.persist();
     if (showMenu) this.menus.pause();
   }
@@ -627,6 +634,7 @@ class Game {
     }
     if (k === 'steering') this.touch.setMode(v);
     if (k === 'sensitivity') this.input.sensitivity = v;
+    if (k === 'wheelRotation') setWheelRotation(v);
     if (k === 'music' || k === 'sfx') this.audio.setVolumes(s.sfx, s.music);
     if (k === 'units') this.hud.setUnits(v);
     if (k === 'weather') this.weather.setEnabled(v);
@@ -921,7 +929,9 @@ class Game {
     const p = player.physics;
     const driving = this.state === 'drive';
     if (this.state === 'intro' && this.input.state.throttle > 0.1) this.startEngine();
-    const input = driving ? this.input.state : { throttle: 0, brake: 0, steer: 0, handbrake: true };
+    const input = driving ? this.input.state : { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false };
+    // Nitro: the tank decides whether the held button actually fires.
+    input.boost = this.nitro.update(dt, driving && this.input.state.boost, p.speed);
     // ---- physics ----
     const camFwd = { x: -Math.sin(this.rig.yaw), z: -Math.cos(this.rig.yaw) };
     player.update(dt, input, {
@@ -980,11 +990,13 @@ class Game {
       for (const r of rewards) {
         if (r.type === 'drift') {
           this.save.cash += r.cash;
+          this.nitro.reward(0.12);
           this.save.stats.bestDrift = Math.max(this.save.stats.bestDrift, r.points);
           this.hud.toast(`DRIFT ${r.points}  +$${r.cash}`, 'gold');
           this.audio.ui('cash');
         } else if (r.type === 'nearMiss') {
           this.save.cash += r.cash;
+          this.nitro.reward(0.06);
           this.hud.toast(`NEAR MISS +$${r.cash}`, 'good');
         } else if (r.type === 'driftFail') this.hud.toast('DRIFT LOST', 'bad');
       }
@@ -1033,6 +1045,13 @@ class Game {
     const surface = SURF_NAMES[player.surfaceType];
     this.effects.carEffects(player, dt, surface);
     this.audio.updateEngine(p, dt);
+    // ---- nitro feedback: flames, FOV punch, speed lines, roar ----
+    const boosting = p.boosting;
+    if (boosting) this.effects.nitroFlames(player, dt);
+    this.rig.boost = boosting;
+    this.audio.nitro(boosting);
+    this.hud.nitro(this.nitro.tank, boosting);
+    this.touch.setNitro(this.nitro.tank, boosting);
     // Gear-change punch: tiny camera kick + haptic tick.
     if (p.shiftEvent > 0 && p.throttleOut > 0.5) {
       this.rig.addShake(0.07);

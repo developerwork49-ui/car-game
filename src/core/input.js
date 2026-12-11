@@ -6,9 +6,9 @@ export class Input {
   constructor() {
     this.keys = new Set();
     this.pressed = new Set(); // edge-triggered this frame
-    this.touch = { throttle: 0, brake: 0, steer: 0, handbrake: false, active: false };
+    this.touch = { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false, active: false };
     this.tilt = { enabled: false, steer: 0 };
-    this.state = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+    this.state = { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false };
     this.kbSteer = 0;
     this.sensitivity = 1;
     window.addEventListener('keydown', (e) => {
@@ -39,7 +39,7 @@ export class Input {
   // Edge-triggered: true once per key press.
   /** Standard-mapping gamepad: left stick steers, RT/LT are the pedals, A is the handbrake. */
   readGamepad() {
-    const out = { steer: 0, throttle: 0, brake: 0, handbrake: false };
+    const out = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
     const nav = typeof navigator !== 'undefined' ? navigator : null;
     const pads = nav && nav.getGamepads ? nav.getGamepads() : [];
     for (const g of pads || []) {
@@ -50,6 +50,7 @@ export class Input {
       out.throttle = (g.buttons[7] && g.buttons[7].value) || 0;
       out.brake = (g.buttons[6] && g.buttons[6].value) || 0;
       out.handbrake = !!(g.buttons[0] && g.buttons[0].pressed);
+      out.boost = !!((g.buttons[5] && g.buttons[5].pressed) || (g.buttons[1] && g.buttons[1].pressed));
       break;
     }
     return out;
@@ -79,6 +80,8 @@ export class Input {
     this.state.throttle = Math.max(kbThrottle, t.throttle, gp.throttle);
     this.state.brake = Math.max(kbBrake, t.brake, gp.brake);
     this.state.handbrake = this.down('Space') || t.handbrake || gp.handbrake;
+    // Nitro: Shift / N, the on-screen NITRO button, or gamepad RB / B.
+    this.state.boost = this.down('ShiftLeft', 'ShiftRight', 'KeyN') || t.boost || gp.boost;
   }
 
   endFrame() {

@@ -115,6 +115,30 @@ export class Effects {
     void nz;
   }
 
+  /** Nitro: blue-core flames from the exhaust(s) plus heat shimmer. */
+  nitroFlames(car, dt) {
+    const p = car.physics;
+    const ex = car.model.parts.exhaust;
+    if (!ex) return;
+    const fx = -Math.sin(p.yaw);
+    const fz = -Math.cos(p.yaw);
+    const rx = Math.cos(p.yaw);
+    const rz = -Math.sin(p.yaw);
+    const n = Math.max(1, Math.round(dt * 90));
+    for (const side of [-1, 1]) {
+      const lx = side * Math.max(0.25, Math.abs(ex.x));
+      const wx = p.x + rx * lx + fx * -ex.z;
+      const wz = p.z + rz * lx + fz * -ex.z;
+      const y = car.groundY + ex.y;
+      for (let i = 0; i < n; i++) {
+        const j = () => (Math.random() - 0.5) * 0.6;
+        // Inner blue cone, outer orange tongue; both inherit the car's speed.
+        this.emit(wx - fx * 0.15, y, wz - fz * 0.15, p.vx - fx * 9 + j(), 0.3 + j() * 0.3, p.vz - fz * 9 + j(), 0.16, 0.09, [0.35, 0.6, 1.0], 1, 2.5);
+        this.emit(wx - fx * 0.3, y + 0.02, wz - fz * 0.3, p.vx - fx * 6 + j(), 0.5 + j() * 0.4, p.vz - fz * 6 + j(), 0.26, 0.16, [1.0, 0.55, 0.15], 0.85, 3);
+      }
+    }
+  }
+
   emit(x, y, z, vx, vy, vz, size, life, color, alpha = 0.5, grow = 2) {
     const p = this.parts[this.nextPart];
     this.nextPart = (this.nextPart + 1) % MAX_PARTS;

@@ -15,6 +15,7 @@ export const DEFAULT_SAVE = {
     quality: null, // null = auto
     steering: 'wheel', // wheel | buttons | tilt
     sensitivity: 1,
+    wheelRotation: 450, // degrees the steering wheel turns to full lock (90-900)
     music: 0.5,
     sfx: 0.9,
     units: 'kmh',

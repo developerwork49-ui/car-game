@@ -37,7 +37,22 @@ export function maxWheelAngle(spec, speed) {
   return spec.steerLock * lockScale(speed);
 }
 
+// Player setting (Settings → Wheel rotation): how far the steering wheel
+// turns lock-to-centre, for the touch wheel and the cockpit wheel alike.
+export const WHEEL_ROTATION_MIN = 90;
+export const WHEEL_ROTATION_MAX = 900;
+let wheelRotationDeg = STEERING_WHEEL_MAX_DEG;
+
+export function setWheelRotation(deg) {
+  wheelRotationDeg = Math.min(WHEEL_ROTATION_MAX, Math.max(WHEEL_ROTATION_MIN, Number(deg) || STEERING_WHEEL_MAX_DEG));
+  return wheelRotationDeg;
+}
+
+export function wheelRotation() {
+  return wheelRotationDeg;
+}
+
 /** Steering-wheel rotation (rad) for a normalised steering value. */
 export function steeringWheelAngle(steer) {
-  return steer * STEERING_WHEEL_MAX_DEG * Math.PI / 180;
+  return steer * wheelRotationDeg * Math.PI / 180;
 }

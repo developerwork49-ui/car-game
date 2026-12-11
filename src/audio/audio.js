@@ -400,6 +400,48 @@ export class AudioSystem {
     if (load < 0.05 && rpm > spec.peakRpm && Math.random() < spec.sound.pop * dt * 6) this.pop(0.25);
   }
 
+  // ---------------- nitro ----------------
+  /** Call every frame: ignition whoosh on the rising edge, roar while lit. */
+  nitro(on) {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    if (!this.nitroVoice) {
+      // Sustained burner roar: band-passed noise with a flutter.
+      const src = this.noiseSource(this.pink);
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 420;
+      f.Q.value = 0.9;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      src.connect(f).connect(g).connect(this.sfxBus);
+      src.start();
+      this.nitroVoice = { src, f, g, on: false };
+    }
+    const v = this.nitroVoice;
+    if (on && !v.on) {
+      // Ignition: a fast rising whoosh plus a low thump.
+      const w = this.noiseSource(this.white, false);
+      const wf = ctx.createBiquadFilter();
+      wf.type = 'bandpass';
+      wf.Q.value = 2.5;
+      wf.frequency.setValueAtTime(300, t);
+      wf.frequency.exponentialRampToValueAtTime(3800, t + 0.45);
+      const wg = ctx.createGain();
+      wg.gain.setValueAtTime(0.0001, t);
+      wg.gain.exponentialRampToValueAtTime(0.55, t + 0.06);
+      wg.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+      w.connect(wf).connect(wg).connect(this.sfxBus);
+      w.start(t);
+      w.stop(t + 0.75);
+      this.tone(70, 0.25, 'sine', 0.45, 0, 300);
+    }
+    v.on = on;
+    v.g.gain.setTargetAtTime(on ? 0.32 + Math.random() * 0.06 : 0, t, on ? 0.05 : 0.18);
+    v.f.frequency.setTargetAtTime(on ? 520 + Math.random() * 160 : 300, t, 0.04);
+  }
+
   // ---------------- one-shots ----------------
   pop(level = 0.4) {
     if (!this.ready) return;
@@ -592,6 +634,10 @@ export class AudioSystem {
     for (const n of [this.wind, this.rumble, this.squeal]) n.g.gain.setTargetAtTime(0, t, 0.08);
     this.squealTone.g.gain.setTargetAtTime(0, t, 0.08);
     if (this.engine) this.engine.out.gain.setTargetAtTime(0, t, 0.15);
+    if (this.nitroVoice) {
+      this.nitroVoice.on = false;
+      this.nitroVoice.g.gain.setTargetAtTime(0, t, 0.1);
+    }
   }
 
   // Deep two-note ship horn, attenuated by distance.

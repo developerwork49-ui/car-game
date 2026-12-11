@@ -198,8 +198,9 @@ export class VehiclePhysics {
       }
     }
     let driveForce = driveTorque * ratio * 0.86 / s.dims.wheelR;
-    // Nitro adds a fixed thrust (fraction of the car's weight), even mid-shift.
-    if (boost > 0 && vxB < (s.vmax || Infinity)) driveForce += boost * m * GRAVITY * 0.42;
+    // Nitro: an arcade push on the body (not through the tyres, so it is
+    // felt even when the car is traction-limited), fading near the limiter.
+    const boostF = boost > 0 && vxB > 0 ? boost * m * GRAVITY * 0.42 * clamp(((s.vmax || Infinity) - vxB) / 3, 0, 1) : 0;
     // Engine braking when off throttle.
     if (throttle < 0.05 && this.gear !== 0 && !s.electric) {
       driveForce -= Math.sign(vxB) * Math.min(Math.abs(vxB) * 40, engineRpm / s.redline * m * 0.9);
@@ -274,7 +275,7 @@ export class VehiclePhysics {
     const cosD = Math.cos(this.steer);
     const sinD = Math.sin(this.steer);
     const slope = -m * GRAVITY * this.grade / Math.sqrt(1 + this.grade * this.grade);
-    const Fx = fxR + fxF * cosD - fyF * sinD + dragX + slope;
+    const Fx = fxR + fxF * cosD - fyF * sinD + dragX + slope + boostF;
     const Fy = fyR + fyF * cosD + fxF * sinD + dragY;
     const torque = s.a * (fyF * cosD + fxF * sinD) - s.b * fyR;
 

@@ -109,9 +109,13 @@ export class CameraRig {
       fov = clamp(70 - d * 0.6, 22, 60);
     }
 
+    // Nitro: wider FOV punch (eased in/out) for the sense of speed.
+    this.boostFx = damp(this.boostFx || 0, this.boost ? 1 : 0, this.boost ? 5 : 2.5, dt);
+    if (this.mode !== 'cinematic') fov += this.boostFx * 12;
+
     // Shake: impacts plus a little high-speed buzz.
     this.shake = damp(this.shake, 0, 4, dt);
-    const buzz = clamp((speed - 30) / 40, 0, 1) * 0.04;
+    const buzz = clamp((speed - 30) / 40, 0, 1) * 0.04 + this.boostFx * 0.05;
     const s = this.shake * 0.35 + buzz;
     cam.position.copy(this.pos);
     if (s > 0.001) {

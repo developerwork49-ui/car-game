@@ -55,7 +55,7 @@ export class Menus {
         <button class="btn" data-a="garage">Garage</button>
         <button class="btn" data-a="settings">Settings</button>
       </div>
-      <div class="tap-hint">${g.isTouch ? 'Wheel to steer • pedals to drive' : 'WASD / arrows to drive • Space handbrake • C camera • H horn • R radio • M map • Esc pause'}</div>`, 'title-screen');
+      <div class="tap-hint">${g.isTouch ? 'Wheel to steer • pedals to drive' : 'WASD / arrows to drive • Shift nitro • Space handbrake • C camera • H horn • R radio • M map • Esc pause'}</div>`, 'title-screen');
     this.on(scr, '[data-a=drive]', () => g.beginDrive());
     this.on(scr, '[data-a=garage]', () => g.openGarage('title'));
     this.on(scr, '[data-a=settings]', () => this.settings('title'));
@@ -374,7 +374,8 @@ export class Menus {
         <div class="set-row"><span>Frame rate <small class="kicker">(Auto caps at a steady 30 if 60 isn't reachable)</small></span>${seg('fpsCap', [['auto', 'Auto'], ['30', '30'], ['60', '60']])}</div>
         <div class="set-row"><span>Bloom &amp; glow</span>${seg('bloom', [['null', 'Auto'], ['true', 'On'], ['false', 'Off']])}</div>
         <div class="set-row"><span>Steering</span>${seg('steering', [['wheel', 'Wheel'], ['buttons', 'Buttons'], ['tilt', 'Tilt']])}</div>
-        <div class="set-row"><span>Steering sensitivity</span><input type="range" min="0.5" max="1.5" step="0.05" value="${s.sensitivity}" data-r="sensitivity"></div>
+        <div class="set-row"><span>Wheel rotation <small class="kicker">how far the wheel turns to full lock: <b data-show="wheelRotation">${s.wheelRotation}°</b></small></span><input type="range" min="90" max="900" step="30" value="${s.wheelRotation}" data-r="wheelRotation" data-unit="°"></div>
+        <div class="set-row"><span>Steering sensitivity <small class="kicker"><b data-show="sensitivity">${Number(s.sensitivity).toFixed(2)}x</b></small></span><input type="range" min="0.5" max="1.5" step="0.05" value="${s.sensitivity}" data-r="sensitivity" data-unit="x"></div>
         <div class="set-row"><span>Music</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-r="music"></div>
         <div class="set-row"><span>Sound effects</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-r="sfx"></div>
         <div class="set-row"><span>Speed units</span>${seg('units', [['kmh', 'km/h'], ['mph', 'mph']])}</div>
@@ -399,7 +400,11 @@ export class Menus {
       this.settings(from);
     });
     for (const r of scr.querySelectorAll('[data-r]')) {
-      r.addEventListener('input', () => g.applySetting(r.dataset.r, Number(r.value)));
+      r.addEventListener('input', () => {
+        g.applySetting(r.dataset.r, Number(r.value));
+        const label = scr.querySelector(`[data-show="${r.dataset.r}"]`);
+        if (label) label.textContent = r.dataset.unit === 'x' ? `${Number(r.value).toFixed(2)}x` : `${r.value}${r.dataset.unit || ''}`;
+      });
     }
     this.on(scr, '[data-h]', (el) => {
       g.hour = Number(el.dataset.h);

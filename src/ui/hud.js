@@ -10,6 +10,7 @@ export class Hud {
     this.el = document.createElement('div');
     this.el.id = 'hud';
     this.el.innerHTML = `
+      <div class="speedlines"></div>
       <div class="hud-top-left">
         <canvas id="minimap" width="150" height="150" class="tap"></canvas>
         <div class="street"><span class="st-name"></span><small class="st-district"></small></div>
@@ -36,6 +37,7 @@ export class Hud {
         <div class="gear">N</div>
         <div class="num">0</div>
         <div class="unit">KM/H</div>
+        <div class="nitro-bar" title="Nitro (Shift)"><i></i></div>
       </div>`;
     root.appendChild(this.el);
     const q = (s) => this.el.querySelector(s);
@@ -43,7 +45,7 @@ export class Hud {
       mini: q('#minimap'), name: q('.st-name'), district: q('.st-district'), cash: q('.cash'), clock: q('.clock'),
       job: q('.job'), jobLabel: q('.job .label'), jobMeta: q('.job .meta'), arrow: q('.arrow'), speech: q('.speech'),
       drift: q('.drift'), timer: q('.climb-timer'), toasts: q('#toasts'), banner: q('.banner'), bannerKicker: q('.banner small'), bannerText: q('.banner span'),
-      radio: q('.radio-tag'), pcCard: q('.pc-card'), pcName: q('.pc-n'), pcReward: q('.pc-r'), rpm: q('.rpm'), gear: q('.gear'), num: q('.num'), unit: q('.unit'), pause: q('[data-act=pause]'),
+      radio: q('.radio-tag'), pcCard: q('.pc-card'), lines: q('.speedlines'), nitroFill: q('.nitro-bar i'), pcName: q('.pc-n'), pcReward: q('.pc-r'), rpm: q('.rpm'), gear: q('.gear'), num: q('.num'), unit: q('.unit'), pause: q('[data-act=pause]'),
     };
     this.miniCtx = this.$.mini.getContext('2d');
     this.lastCash = null;
@@ -55,6 +57,20 @@ export class Hud {
 
   show(on) {
     this.el.classList.toggle('hidden', !on);
+  }
+
+  /** Nitro meter + speed-line overlay (GPU-composited CSS, no per-frame paint). */
+  nitro(tank, active) {
+    const pct = Math.round(tank * 100);
+    if (pct !== this.lastNitroPct) {
+      this.lastNitroPct = pct;
+      this.$.nitroFill.style.width = `${pct}%`;
+    }
+    if (active !== this.lastLines) {
+      this.lastLines = active;
+      this.$.lines.classList.toggle('on', active);
+      this.$.nitroFill.parentElement.classList.toggle('firing', active);
+    }
   }
 
   setUnits(u) {

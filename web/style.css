@@ -117,6 +117,23 @@ html, body {
 .cbtn { width: 46px; height: 46px; border-radius: 50%; background: rgba(10, 12, 22, 0.55); border: 1px solid var(--line); color: var(--ink); font-size: 11px; font-weight: 800; letter-spacing: 0.06em; display: grid; place-items: center; }
 .cbtn.on { background: rgba(255, 106, 92, 0.6); }
 .hb { right: calc(214px + var(--safe-r)); bottom: 26px; width: 58px; height: 58px; }
+/* Nitro: round button above the gas pedal with a tank ring. */
+.nitro { right: calc(18px + var(--safe-r)); bottom: 180px; width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; color: #e4efff; font-size: 10px; font-weight: 800; letter-spacing: 0.14em;
+  background: radial-gradient(circle at 50% 38%, rgba(60, 140, 255, 0.6), rgba(10, 22, 64, 0.85)); border: 1px solid rgba(130, 190, 255, 0.55); transition: transform 0.08s ease, box-shadow 0.15s; }
+.nitro svg { position: absolute; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); transform: rotate(-90deg); pointer-events: none; }
+.nt-track { fill: none; stroke: rgba(255, 255, 255, 0.14); stroke-width: 4; }
+.nt-fill { fill: none; stroke: #59b8ff; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 175.9 175.9; }
+.nitro.firing { transform: scale(0.94); background: radial-gradient(circle at 50% 38%, rgba(150, 215, 255, 0.95), rgba(30, 90, 220, 0.95)); box-shadow: 0 0 26px rgba(90, 180, 255, 0.95); }
+.nitro.low { opacity: 0.5; }
+.nitro-bar { position: absolute; left: 50%; top: 98px; width: 84px; height: 5px; transform: translateX(-50%); border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.nitro-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #2f7dff, #7fd0ff); border-radius: 3px; }
+.nitro-bar.firing i { background: linear-gradient(90deg, #7fd0ff, #ffffff); box-shadow: 0 0 10px #7fd0ff; }
+/* Nitro speed lines: one pre-rasterised layer, animated by transform only. */
+.speedlines { position: absolute; inset: -12%; pointer-events: none; opacity: 0; transition: opacity 0.25s ease;
+  background: repeating-conic-gradient(from 0deg at 50% 52%, rgba(255, 255, 255, 0) 0deg 2.4deg, rgba(225, 238, 255, 0.5) 2.4deg 2.75deg, rgba(255, 255, 255, 0) 2.75deg 5.1deg);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 52%, transparent 36%, #000 74%); mask-image: radial-gradient(ellipse at 50% 52%, transparent 36%, #000 74%); will-change: transform, opacity; }
+.speedlines.on { opacity: 1; animation: speedlines 0.16s linear infinite; }
+@keyframes speedlines { from { transform: scale(1) rotate(0deg); } to { transform: scale(1.07) rotate(1.4deg); } }
 .start-btn { left: 50%; top: 52%; transform: translate(-50%, -50%); width: 130px; height: 130px; border-radius: 50%; display: grid; place-items: center; text-align: center; font-weight: 800; letter-spacing: 0.12em; font-size: 13px; color: #fff;
   background: radial-gradient(circle at 50% 40%, #3a3f4d, #14161c 70%); border: 3px solid rgba(255, 180, 84, 0.8); box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.35), 0 0 40px rgba(255, 140, 60, 0.45); animation: pulse 1.6s ease infinite; }
 .start-btn small { display: block; font-size: 9px; color: var(--accent); margin-top: 4px; letter-spacing: 0.2em; }
@@ -199,6 +216,7 @@ input[type=range] { width: 160px; accent-color: var(--accent); }
   .brake { height: 80px; }
   .speedo { transform: translateX(-50%) scale(0.85); transform-origin: bottom center; }
   .side-btns { bottom: 108px; }
+  .nitro { bottom: 150px; width: 62px; height: 62px; }
   .cbtn { width: 42px; height: 42px; font-size: 10px; }
   .banner { bottom: 128px; font-size: 24px; }
 }

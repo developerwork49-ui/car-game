@@ -1,4 +1,4 @@
-import { STEERING_WHEEL_MAX_DEG } from '../vehicle/steering.js';
+import { wheelRotation } from '../vehicle/steering.js';
 // On-screen driving controls (multi-touch via Pointer Events).
 const WHEEL_SVG = `
 <svg viewBox="-100 -100 200 200">
@@ -29,6 +29,7 @@ export class TouchControls {
       <div class="ctl pedal brake"><span>BRAKE</span></div>
       <div class="ctl pedal gas"><span>GAS</span></div>
       <div class="ctl cbtn hb">HAND<br>BRAKE</div>
+      <div class="ctl nitro"><svg viewBox="0 0 64 64"><circle class="nt-track" cx="32" cy="32" r="28"/><circle class="nt-fill" cx="32" cy="32" r="28"/></svg><span>NITRO</span></div>
       <div class="ctl side-btns">
         <div class="cbtn" data-act="horn">HORN</div>
         <div class="cbtn" data-act="cam">CAM</div>
@@ -46,6 +47,12 @@ export class TouchControls {
     this.bindPedal(this.el.querySelector('.gas'), 'throttle');
     this.bindPedal(this.el.querySelector('.brake'), 'brake');
     this.bindHold(this.el.querySelector('.hb'), (on) => { input.touch.handbrake = on; });
+    this.nitroEl = this.el.querySelector('.nitro');
+    this.nitroFill = this.el.querySelector('.nt-fill');
+    this.bindHold(this.nitroEl, (on) => {
+      input.touch.boost = on;
+      if (on && this.cb.haptic) this.cb.haptic(15);
+    });
     for (const b of this.el.querySelectorAll('.side-btns .cbtn')) {
       const act = b.dataset.act;
       if (act === 'horn') this.bindHold(b, (on) => this.cb.horn(on));
@@ -75,12 +82,28 @@ export class TouchControls {
       t.brake = 0;
       t.steer = 0;
       t.handbrake = false;
+      t.boost = false;
     }
+  }
+
+  /** Nitro button state: tank level 0..1 and whether it is firing. */
+  setNitro(tank, active) {
+    const q = Math.round(tank * 50);
+    if (q !== this.lastNitro) {
+      this.lastNitro = q;
+      // Circumference 2*pi*28 = 175.9
+      this.nitroFill.setAttribute('stroke-dasharray', `${(tank * 175.9).toFixed(1)} 175.9`);
+    }
+    if (active !== this.lastNitroOn) {
+      this.lastNitroOn = active;
+      this.nitroEl.classList.toggle('firing', active);
+    }
+    this.nitroEl.classList.toggle('low', tank < 0.15);
   }
 
   /** Touch-wheel rotation (deg) that gives full lock after sensitivity scaling. */
   lockDeg() {
-    return STEERING_WHEEL_MAX_DEG / Math.max(0.5, this.input.sensitivity || 1);
+    return wheelRotation() / Math.max(0.5, this.input.sensitivity || 1);
   }
 
   bindWheel() {
@@ -179,7 +202,7 @@ export class TouchControls {
         if (Math.abs(this.angle) < 0.5) this.angle = 0;
       }
       this.wheelRot.setAttribute('transform', `rotate(${this.angle.toFixed(1)})`);
-      t.steer = Math.max(-1, Math.min(1, this.angle / STEERING_WHEEL_MAX_DEG));
+      t.steer = Math.max(-1, Math.min(1, this.angle / wheelRotation()));
     } else if (this.mode === 'buttons') {
       let target = 0;
       for (const d of this.heldArrows.values()) target += d;
