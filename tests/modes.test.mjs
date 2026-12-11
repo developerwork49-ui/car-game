@@ -289,3 +289,24 @@ test('mission routes get ramps on long straights and nitro canisters along the w
   assert.equal(planExtras(route, { ramps: false }).ramps.length, 0, 'taxi fares: no ramps');
   assert.equal(planExtras([{ x: 0, z: 0 }], {}).pickups.length, 0);
 });
+
+test('drift scorer: a real handbrake turn and power slide in the physics score points', () => {
+  for (const id of ['bruiser', 'havoc', 'apex']) {
+    const p = new VehiclePhysics(CAR_BY_ID[id]);
+    p.engineOn = true;
+    const sc = new DriftScorer();
+    const step = (secs, input) => {
+      for (let i = 0; i < secs * 120; i++) {
+        p.step(1 / 120, { throttle: 0, brake: 0, steer: 0, handbrake: false, ...input });
+        if (i % 4 === 0) sc.update(4 / 120, { speed: p.speed, slip: Math.atan2(p.lateralSpeed, Math.max(0.5, p.forwardSpeed)) });
+      }
+    };
+    step(3, { throttle: 1 });
+    step(0.6, { throttle: 0.5, steer: 1, handbrake: true });
+    step(1.6, { throttle: 1, steer: 0.6 });
+    step(3, { throttle: 0.2 });
+    assert.ok(sc.total > 400, `${id}: drift scored ${sc.total}`);
+    // A solid 90 s session (~60 s sliding, combo building) pays like ~1.5 min of missions.
+    assert.ok(60 * 440 * 4 * DRIFT.cashPerPoint > 500 && 60 * 440 * 4 * DRIFT.cashPerPoint < 1000);
+  }
+});

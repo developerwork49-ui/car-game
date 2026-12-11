@@ -541,7 +541,8 @@ class Game {
       const prev = m[rec.key] || {};
       res.newRecord = false;
       for (const [k, v] of Object.entries(rec)) {
-        if (k === 'key' || v === null || v === undefined) continue;
+        // Only real results count (an empty run is not a record).
+        if (k === 'key' || v === null || v === undefined || !(v > 0)) continue;
         const lowerBetter = k === 't100' || k === 'time';
         const better = prev[k] === undefined || (lowerBetter ? v < prev[k] : v > prev[k]);
         if (better) {

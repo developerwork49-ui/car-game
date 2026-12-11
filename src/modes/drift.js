@@ -17,7 +17,7 @@ export const DRIFT = {
   grace: 1.5, // seconds to link the next drift and keep the combo
   multEvery: 2.5, // seconds of drifting per multiplier step
   maxMult: 8,
-  cashPerPoint: 1 / 25,
+  cashPerPoint: 1 / 150,
 };
 
 /** Pure drift scoring with a combo multiplier (unit-tested). */
@@ -62,7 +62,7 @@ export class DriftScorer {
     if (this.drifting) {
       this.grace = DRIFT.grace;
       this.chain += dt;
-      this.current += dt * s.speed * (0.6 + a * 2.2) * 2;
+      this.current += dt * s.speed * (0.6 + a * 2.2) * 20;
       const m = Math.min(DRIFT.maxMult, 1 + Math.floor(this.chain / DRIFT.multEvery));
       if (m > this.mult) {
         this.mult = m;

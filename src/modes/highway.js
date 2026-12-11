@@ -231,6 +231,7 @@ export class HighwayMode extends TrackMode {
     for (const c of this.chunks.values()) this.disposeChunk(c);
     this.chunks.clear();
     this.road = new HighwayRoad(1.3);
+    this.pending = null;
     for (let s = 0; s < HW.ahead; s += HW.chunk) this.buildChunk(Math.floor(s / HW.chunk));
     this.cars.length = 0;
     this.pickups.clear();
@@ -254,8 +255,19 @@ export class HighwayMode extends TrackMode {
   }
 
   // ---------------- scenery chunks ----------------
+  /** Build a chunk completely now (first stretch of road, tests). */
   buildChunk(c) {
     if (this.chunks.has(c)) return;
+    const it = this.chunkParts(c);
+    while (!it.next().done);
+  }
+
+  /**
+   * Build a chunk part by part (a generator: deck + markings, verges,
+   * rails, trees and poles). While driving, frame() advances it one part
+   * per frame so no single frame pays for a whole chunk.
+   */
+  *chunkParts(c) {
     const s0 = c * HW.chunk;
     const s1 = s0 + HW.chunk;
     const road = this.road;
@@ -299,6 +311,9 @@ export class HighwayMode extends TrackMode {
     };
     // Asphalt deck.
     strip([-HW.half, 0, HW.half], this.mats.asphalt, { yFn: (p) => p.y + 0.02 });
+    this.group.add(g);
+    this.chunks.set(c, { c, group: g });
+    yield;
     // Verges: embankments rolling away to both sides.
     const verge = (sd) => {
       const lats = [10.6, 14, 20, 30, 45, 70].map((l) => l * sd);
@@ -312,6 +327,7 @@ export class HighwayMode extends TrackMode {
     };
     verge(1);
     verge(-1);
+    yield;
     // Lane markings: solid edge lines, dashed lane dividers (3 m dash / 12 m).
     const lineQuads = [];
     const W = [0.95, 0.95, 0.93];
@@ -342,6 +358,7 @@ export class HighwayMode extends TrackMode {
       geo.computeVertexNormals();
       g.add(new THREE.Mesh(geo, this.mats.lines));
     }
+    yield;
     // Guardrails: a metal band along both sides.
     for (const sd of [-1, 1]) {
       const pos = [];
@@ -362,6 +379,7 @@ export class HighwayMode extends TrackMode {
       geo.computeVertexNormals();
       g.add(new THREE.Mesh(geo, this.mats.rail));
     }
+    yield;
     // Trees on the verges and light poles on the right.
     const rng = mulberry(c * 7919 + 13);
     const trees = [];
@@ -395,8 +413,6 @@ export class HighwayMode extends TrackMode {
     g.add(poles);
     // Overhead sign every 1.6 km.
     if (c % 10 === 5 && typeof document !== 'undefined') g.add(this.signGantry(rows[20], Math.round((s0 + 80) / 1000)));
-    this.group.add(g);
-    this.chunks.set(c, { c, group: g });
   }
 
   signGantry(p, km) {
@@ -451,11 +467,16 @@ export class HighwayMode extends TrackMode {
     const sP = this.lastS || 0;
     const want = Math.floor((sP + HW.ahead) / HW.chunk);
     const first = Math.floor(Math.max(0, sP - HW.behind) / HW.chunk);
-    // Build at most one chunk per frame (no hitch), nearest first.
-    for (let c = first; c <= want; c++) {
-      if (!this.chunks.has(c)) {
-        this.buildChunk(c);
-        break;
+    // One chunk part per frame (no hitch), nearest chunk first.
+    if (this.pending) {
+      if (this.pending.next().done) this.pending = null;
+    } else {
+      for (let c = first; c <= want; c++) {
+        if (!this.chunks.has(c)) {
+          this.pending = this.chunkParts(c);
+          if (this.pending.next().done) this.pending = null;
+          break;
+        }
       }
     }
     for (const [c, ch] of this.chunks) {
@@ -605,7 +626,10 @@ export class HighwayMode extends TrackMode {
       const imp = respond(ph, nx, nz, (ph.x + c.x) / 2, (ph.z + c.z) / 2, 0.2, 0.3);
       ph.vx += cvx;
       ph.vz += cvz;
-      c.v *= 0.75;
+      // A bump slows the traffic car once (not every physics step while
+      // touching, which would stop it dead); it speeds back up afterwards.
+      if (!(c.bumpUntil > this.time)) c.v = Math.max(c.v * 0.8, c.vWant * 0.5);
+      c.bumpUntil = this.time + 0.6;
       c.hit = true;
       impact = Math.max(impact, imp);
     }
