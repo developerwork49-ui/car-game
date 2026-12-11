@@ -124,7 +124,7 @@ export class Effects {
     const fz = -Math.cos(p.yaw);
     const rx = Math.cos(p.yaw);
     const rz = -Math.sin(p.yaw);
-    const n = Math.max(1, Math.round(dt * 90));
+    const n = Math.max(1, Math.round(dt * 45));
     for (const side of [-1, 1]) {
       const lx = side * Math.max(0.25, Math.abs(ex.x));
       const wx = p.x + rx * lx + fx * -ex.z;
@@ -133,8 +133,8 @@ export class Effects {
       for (let i = 0; i < n; i++) {
         const j = () => (Math.random() - 0.5) * 0.6;
         // Inner blue cone, outer orange tongue; both inherit the car's speed.
-        this.emit(wx - fx * 0.15, y, wz - fz * 0.15, p.vx - fx * 9 + j(), 0.3 + j() * 0.3, p.vz - fz * 9 + j(), 0.16, 0.09, [0.35, 0.6, 1.0], 1, 2.5);
-        this.emit(wx - fx * 0.3, y + 0.02, wz - fz * 0.3, p.vx - fx * 6 + j(), 0.5 + j() * 0.4, p.vz - fz * 6 + j(), 0.26, 0.16, [1.0, 0.55, 0.15], 0.85, 3);
+        this.emit(wx - fx * 0.15, y, wz - fz * 0.15, p.vx - fx * 9 + j(), 0.2 + j() * 0.2, p.vz - fz * 9 + j(), 0.11, 0.07, [0.25, 0.5, 1.0], 0.75, 1.6);
+        this.emit(wx - fx * 0.3, y + 0.02, wz - fz * 0.3, p.vx - fx * 6 + j(), 0.3 + j() * 0.3, p.vz - fz * 6 + j(), 0.17, 0.11, [1.0, 0.45, 0.1], 0.6, 1.8);
       }
     }
   }
