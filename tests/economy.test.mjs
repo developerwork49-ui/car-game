@@ -77,3 +77,10 @@ test('economy report', () => {
   const mins = minutesToUnlockAll(CARS, perMin, DEFAULT_SAVE.cash);
   console.log(`# economy: ${money(perMin)}/min of missions, all cars in ~${mins.toFixed(0)} min`);
 });
+
+test('dashboard lists the 6 game modes; Parking and Mission are playable now', async () => {
+  const { GAME_MODES } = await import('../src/ui/menus.js');
+  assert.deepEqual(GAME_MODES.map((m) => m.name), ['Highway', 'Offroad Track', 'Drift Cuts', 'Speed Test', 'Parking', 'Mission']);
+  assert.deepEqual(GAME_MODES.filter((m) => m.ready).map((m) => m.id), ['parking', 'mission']);
+  for (const m of GAME_MODES) assert.ok(m.icon.startsWith('<svg') && m.desc && m.long, `${m.id} has icon and copy`);
+});

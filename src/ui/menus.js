@@ -6,6 +6,30 @@ import { QUALITY } from '../config.js';
 
 const REWARD_NOTE = { taxi: '+ tips', delivery: '+ time bonus', parking: '+ medal bonus', sprint: '+ medal bonus' };
 
+// Dashboard game modes (1.2). Parking and Mission run on the existing job
+// system; the four track modes get their gameplay in the next update.
+const svg = (body) => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+export const GAME_MODES = [
+  { id: 'highway', name: 'Highway', color: '#59b8ff', ready: false, desc: 'Flat out on the coastal motorway',
+    long: 'A long, fast motorway out of the bay: weave through traffic, chain near misses and keep the nitro lit.',
+    icon: svg('<path d="M18 6 L8 42"/><path d="M30 6 L40 42"/><path d="M24 8 v5 M24 19 v6 M24 31 v8"/>') },
+  { id: 'offroad', name: 'Offroad Track', color: '#c9a35a', ready: false, desc: 'Dirt, jumps and hill climbs',
+    long: 'A rough trail up through the hills behind the city: loose dirt, jumps and steep climbs. Bring the Raider.',
+    icon: svg('<path d="M4 38 L16 20 L24 30 L31 18 L44 38 Z"/><circle cx="31" cy="11" r="3"/>') },
+  { id: 'drift', name: 'Drift Cuts', color: '#ff6fae', ready: false, desc: 'Link corners, score combos',
+    long: 'Tight harbour-front corners built for sliding: hold angle, link the cuts and build your multiplier.',
+    icon: svg('<path d="M8 36 C 8 20, 22 26, 22 14 S 34 8, 40 12"/><path d="M34 6 L40 12 L33 16"/><path d="M6 42 h8 M16 42 h4" stroke-width="2"/>') },
+  { id: 'speed', name: 'Speed Test', color: '#ffb454', ready: false, desc: 'Top speed and 0-100 runs',
+    long: 'A measured strip for top-speed and acceleration runs with split times. See what 400 km/h feels like.',
+    icon: svg('<path d="M8 32 A16 16 0 1 1 40 32"/><path d="M24 30 L33 19"/><circle cx="24" cy="31" r="2.2" fill="currentColor"/>') },
+  { id: 'parking', name: 'Parking', color: '#7be08f', ready: true, desc: 'Precision parking in tight bays',
+    long: 'Squeeze into marked bays between parked cars against the clock.',
+    icon: svg('<rect x="9" y="7" width="30" height="34" rx="6"/><path d="M20 33 V15 h6 a5 5 0 0 1 0 10 h-6"/>') },
+  { id: 'mission', name: 'Mission', color: '#ff8a5c', ready: true, desc: 'Taxi fares, deliveries, sprints',
+    long: 'Pick a job from the board: taxi fares, parcel runs, parking and street sprints.',
+    icon: svg('<path d="M12 42 V6"/><path d="M12 8 h22 l-5 7 5 7 H12"/>') },
+];
+
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class Menus {
@@ -43,22 +67,63 @@ export class Menus {
     }
   }
 
-  // ---------------- title ----------------
+  // ---------------- title / dashboard ----------------
   title() {
     const g = this.game;
     const hasSave = g.save.stats.distance > 50;
+    const car = CARS.find((c) => c.id === g.save.car) || CARS[0];
+    const r = ratings(car);
+    const cards = GAME_MODES.map((m) => `
+      <button class="mode-card ${m.ready ? 'ready' : 'soon'}" data-mode="${m.id}" style="--mc:${m.color}">
+        <span class="mode-icon">${m.icon}</span>
+        <span class="mode-text"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></span>
+        ${m.ready ? '' : '<span class="mode-badge">Coming soon</span>'}
+      </button>`).join('');
     const scr = this.mount('title', `
-      <div class="logo">SOLACE<span>BAY</span></div>
-      <div class="tag">An open-road city at golden hour</div>
-      <div class="title-row">
-        <button class="btn primary" data-a="drive">${hasSave ? 'Continue driving' : 'Start driving'}</button>
-        <button class="btn" data-a="garage">Garage</button>
-        <button class="btn" data-a="settings">Settings</button>
-      </div>
-      <div class="tap-hint">${g.isTouch ? 'Wheel to steer • pedals to drive' : 'WASD / arrows to drive • Shift nitro • Space handbrake • C camera • H horn • R radio • M map • Esc pause'}</div>`, 'title-screen');
+      <div class="dash">
+        <div class="dash-head">
+          <div class="logo">SOLACE<span>BAY</span></div>
+          <div class="dash-car glass" data-a="garage">
+            <span class="kicker">Your car</span>
+            <b>${esc(car.name)}</b>
+            <small>${esc(car.class)} \u2022 ~${r.topSpeedKmh} km/h</small>
+            <span class="dash-cash">$${g.save.cash.toLocaleString('en-US')}</span>
+          </div>
+        </div>
+        <div class="mode-grid">${cards}</div>
+        <div class="dash-row">
+          <button class="btn primary" data-a="drive">${hasSave ? 'Continue free roam' : 'Free roam'}</button>
+          <button class="btn" data-a="garage">Garage</button>
+          <button class="btn" data-a="settings">Settings</button>
+        </div>
+        <div class="tap-hint">${g.isTouch ? 'Wheel to steer \u2022 pedals to drive \u2022 NITRO to boost' : 'WASD / arrows to drive \u2022 Shift nitro \u2022 Space handbrake \u2022 C camera \u2022 M map \u2022 Esc pause'}</div>
+      </div>`, 'title-screen');
     this.on(scr, '[data-a=drive]', () => g.beginDrive());
     this.on(scr, '[data-a=garage]', () => g.openGarage('title'));
     this.on(scr, '[data-a=settings]', () => this.settings('title'));
+    this.on(scr, '[data-mode]', (el) => {
+      const m = GAME_MODES.find((x) => x.id === el.dataset.mode);
+      if (m.ready) g.startMode(m.id);
+      else this.comingSoon(m);
+    });
+  }
+
+  comingSoon(m) {
+    const g = this.game;
+    const scr = this.mount('soon', `
+      <div class="panel glass soon-panel" style="--mc:${m.color}">
+        <div class="mode-icon big">${m.icon}</div>
+        <div class="kicker">Game mode \u2022 coming soon</div>
+        <h2>${esc(m.name)}</h2>
+        <p class="blurb">${esc(m.long)}</p>
+        <p class="kicker">This track is still being built and arrives in the next update. Free roam is open in the meantime.</p>
+        <div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end">
+          <button class="btn" data-a="back">Back</button>
+          <button class="btn primary" data-a="drive">Free roam</button>
+        </div>
+      </div>`);
+    this.on(scr, '[data-a=back]', () => this.title());
+    this.on(scr, '[data-a=drive]', () => g.beginDrive());
   }
 
   // ---------------- pause ----------------

@@ -338,7 +338,14 @@ class Game {
     };
     window.__nativeResume = () => this.audio.resume();
     window.__nativeBack = () => {
-      if (this.state === 'title') return 'exit';
+      if (this.state === 'title') {
+        // Sub-screens of the dashboard (settings, coming-soon) go back first.
+        if (this.menus.current && this.menus.current !== 'title') {
+          this.menus.title();
+          return 'handled';
+        }
+        return 'exit';
+      }
       if (this.state === 'drive' || this.state === 'intro') {
         this.pause();
         return 'handled';
@@ -419,6 +426,29 @@ class Game {
     this.touch.show(this.isTouch);
   }
 
+  /** Dashboard modes that run on existing gameplay (Parking, Mission). */
+  startMode(id) {
+    this.pendingMode = id;
+    this.beginDrive();
+  }
+
+  runPendingMode() {
+    const id = this.pendingMode;
+    this.pendingMode = null;
+    if (id === 'parking') {
+      const p = this.player.physics;
+      let offer = this.jobs.offers.find((o) => o.kind === 'parking');
+      for (let i = 0; i < 6 && !offer; i++) {
+        this.jobs.refreshOffers(p.x, p.z);
+        offer = this.jobs.offers.find((o) => o.kind === 'parking');
+      }
+      if (offer) this.setWaypointToOffer(offer);
+    } else if (id === 'mission') {
+      this.pause(false);
+      this.menus.jobs();
+    }
+  }
+
   startEngine() {
     if (this.state !== 'intro' || this.cranking) return;
     this.cranking = true;
@@ -466,6 +496,7 @@ class Game {
     }
     const d = districtAt(this.player.physics.x, this.player.physics.z);
     this.hud.banner('Welcome to', DISTRICTS[d].name);
+    this.modeTimer = 0.4; // a pending dashboard mode starts shortly after (frame-driven)
     this.lastDistrict = d;
     this.streetTimer = 0;
   }
@@ -983,6 +1014,10 @@ class Game {
       this.inNode = ne;
     }
     // ---- gameplay ----
+    if (driving && this.pendingMode) {
+      this.modeTimer -= dt;
+      if (this.modeTimer <= 0) this.runPendingMode();
+    }
     if (driving) {
       this.updateJobs(dt, { impact: ev.impact, curb: ev.curb, ranRed });
       const rewards = this.style.update(dt, p, this.traffic, ev.impact);
