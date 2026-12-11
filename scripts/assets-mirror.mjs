@@ -24,12 +24,23 @@ const sha256File = (p) => new Promise((res, rej) => {
 
 const cmd = process.argv[2];
 if (cmd === 'pack') {
-  const tag = process.argv[3] || 'assets-v1';
+  const tag = process.argv[3] || 'assets-v2';
   const name = `solacebay-${tag}.tar.gz`;
   const out = join(ROOT, 'build', name);
   mkdirSync(dirname(out), { recursive: true });
-  // Deterministic-ish archive of assets/build (already-compressed files; gzip mostly frames them).
-  execFileSync('tar', ['--sort=name', '--owner=0', '--group=0', '--numeric-owner', '--mtime=2026-12-11', '-czf', out, '-C', join(ROOT, 'assets'), 'build']);
+  // Deterministic-ish archive of the catalog and exactly the files it
+  // references (stale outputs of older asset builds are left out).
+  const cat = JSON.parse(readFileSync(join(ROOT, 'assets/build/catalog.json'), 'utf8'));
+  const files = new Set(['build/catalog.json']);
+  const walk = (o) => {
+    if (!o || typeof o !== 'object') return;
+    if (typeof o.path === 'string') files.add(`build/${o.path}`);
+    for (const v of Object.values(o)) walk(v);
+  };
+  walk(cat);
+  const list = join(ROOT, 'build', `${tag}.files`);
+  writeFileSync(list, [...files].sort().join('\n') + '\n');
+  execFileSync('tar', ['--sort=name', '--owner=0', '--group=0', '--numeric-owner', '--mtime=2026-12-11', '-czf', out, '-C', join(ROOT, 'assets'), '-T', list]);
   const sha = await sha256File(out);
   const catalog = JSON.parse(readFileSync(join(ROOT, 'assets/build/catalog.json'), 'utf8'));
   const info = { tag, file: name, url: `https://github.com/${REPO}/releases/download/${tag}/${name}`, bytes: statSync(out).size, sha256: sha, catalogGenerated: catalog.generated };

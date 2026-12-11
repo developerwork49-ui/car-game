@@ -76,11 +76,31 @@ at 30 fps.
 * Measured numbers per tier are in `docs/PERFORMANCE.md`.
 
 **APK size:** the brief suggested 0.7–1.2 GB. The 1.1 APK carries every asset
-that visibly improves the game (≈ 145 MB of processed art). We did not pad it:
+that visibly improves the game (≈ 145 MB of processed art; 74 MB since 1.2 dropped the building wall scans). We did not pad it:
 on a mid-range phone every byte of texture must also fit in GPU memory, and a
 1 GB WebView asset load would hurt start-up and stability. Where more data
 *would* help (8k skies, 4k building scans, more car models with interiors) is
 listed in the roadmap.
+
+## 3c. 1.2 (Phase 1): clean stylised, instant controls, steady 30 fps
+
+Feedback on 1.1: a one-second delay on the accelerator, stutter on High,
+buildings that still read as "cardboard boxes", messy textures, boxy cars.
+1.2 Phase 1 changes direction from "stylised-real" to **clean stylised**:
+smooth colour, crisp geometry and good light instead of photo scans.
+
+| Feedback | 1.2 answer |
+|---|---|
+| Throttle delay | The GAS pedal is live during engine start and pressing it starts the engine (crank cut from ~1 s to ~0.4 s). A car stopped in a high gear drops straight to first (no per-gear shift pauses). The main loop stays real-time down to ~13 fps (no slow motion on slow frames). Tested: every car moves >4 km/h within 0.3 s, also after a crash stop. |
+| Stutter on High | Chunk streaming (`world/streamer.js`): detailed building chunks are uploaded a prefetch band before they can be seen, one per frame, and evicted from GPU memory behind the player. Aggressive LOD (detailed buildings ≤110/140/170 m). High targets a steady 30 fps (pixel ratio ≤1.6, 2× MSAA, PCF shadows). Dynamic resolution no longer see-saws, and an Auto frame cap holds an even 30 fps when 60 isn't reachable. The minimap blit (~19 ms/frame in a software canvas) and the env-map re-bake (every ~9 s) were the CPU spikes and are fixed. |
+| Cardboard buildings, messy textures | Buildings drop the photo-scanned wall arrays: clean per-building palettes (stone, pastel, terracotta, glass greys), framed window grids with slab lines, soft street-level occlusion. The shader samples no textures at all. Far impostors share the palette. |
+| Roads | Clean PBR: the scans keep their fine grain, normal and roughness detail, but colour and blotches are replaced by a clean base (dark neutral asphalt, light paving, green lawns), and a second large-scale sample hides tiling. Lane markings stay crisp. |
+| Boxy cars | Traffic near the camera now uses the full-detail models (the simplified LOD1 lost its normals and looked faceted). Ten distinct CC0 car bodies; the flagship gets its own aero kit and clear-coat on every preset. |
+
+**Reference vs. recreation:** "clean and smooth like popular mobile driving
+games" describes a general look (flat colour, readable shapes, uncluttered
+streets), not any specific game's art. Everything in Solace Bay remains
+original or CC0.
 
 ## 4. Systems overview
 
@@ -109,7 +129,7 @@ listed in the roadmap.
   - Plus tyre squeal, wind, surface rumble, impacts, ambience, weather, and a generative two-station radio.
 - **Gameplay** (`gameplay/*.js`): a job state machine, A* GPS, postcards, speed traps and style scoring.
 
-## 5. Performance budget (mobile) — 1.0 numbers; see docs/PERFORMANCE.md for 1.1
+## 5. Performance budget (mobile) — 1.0 numbers; see docs/PERFORMANCE.md for 1.2
 
 | Item | Budget / approach |
 |---|---|
@@ -145,6 +165,13 @@ Quality presets (Low / Medium / High) are picked from `deviceMemory` and core co
 
 ## 8. Roadmap (next steps, in priority order)
 
+0. **Phase 2 of 1.2: the four new track modes** behind the dashboard cards.
+   *Highway* (a long multi-lane motorway out of the bay with dense traffic,
+   near-miss chains and the Apex at 400 km/h), *Offroad Track* (a dirt trail in
+   the hills, jumps and climbs, made for the Raider), *Drift Cuts* (a
+   harbour-front circuit with drift scoring and multipliers) and *Speed Test*
+   (a measured strip with 0–100/0–200 and top-speed timing). Each is a
+   hand-placed spline road like Ridge Drive.
 1. **Playtest on real devices.** Tune steering sensitivity (±450° wheel), camera lag and audio mix by feel; verify thermal behaviour and the 30 fps floor on a mid-range phone.
 2. **Assets that would justify a larger download:** CC-BY or commissioned car models with modelled interiors; higher-poly hero buildings for landmarks; 8k HDRI skies on High; 2k building texture arrays on High.
 3. **More hand-placed roads:** Ridge Drive (a spline road with elevation, terrain carved to fit, guard rails and slope physics) is the template. Next could be a coastal cliff road east, a tunnel and a freeway loop with traffic on spline lanes.

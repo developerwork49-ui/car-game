@@ -1,8 +1,8 @@
 {
- "tag": "assets-v1",
- "file": "solacebay-assets-v1.tar.gz",
- "url": "https://github.com/developerwork49-ui/car-game/releases/download/assets-v1/solacebay-assets-v1.tar.gz",
- "bytes": 142848780,
- "sha256": "aa7155b5f48bdce9e55d4abf28fe50135f94bced3f8052138c03c8308eb52cfd",
- "catalogGenerated": "2026-12-11T06:02:02.910Z"
+ "tag": "assets-v2",
+ "file": "solacebay-assets-v2.tar.gz",
+ "url": "https://github.com/developerwork49-ui/car-game/releases/download/assets-v2/solacebay-assets-v2.tar.gz",
+ "bytes": 71172679,
+ "sha256": "67d187c5cca06d7b544a58dc5444d39c58b6e7e8125e8447e31ba90997601f32",
+ "catalogGenerated": "2026-12-11T12:13:39.633Z"
 }

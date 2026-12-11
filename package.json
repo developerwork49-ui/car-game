@@ -1,6 +1,6 @@
 {
   "name": "solace-bay",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Solace Bay - an original open-world mobile driving game (Three.js + Android WebView shell)",
   "type": "module",
   "main": "src/main.js",

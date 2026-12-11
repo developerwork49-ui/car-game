@@ -2,18 +2,26 @@
 
 An original open-world driving game for Android phones. You drive freely through a living coastal city at golden hour. It aims for the freedom and atmosphere of big open-world games, and keeps the precise, satisfying car handling of mobile driving games.
 
-**Version 1.1** replaces the code-generated placeholder art with **real CC0 assets**: Quaternius car models, Kenney and Quaternius kit buildings with photo-scanned PBR walls, Poly Haven HDRI skies and PBR road/ground textures, CC0 palms, trees and street lights. The world now stays visible to the horizon (1–1.7 km haze), and steering reaches a real 35–40° lock with a ±450° wheel. Sound and music are still generated in code. Sources and licences for every asset: [docs/ASSET_REPORT.md](docs/ASSET_REPORT.md).
+**Version 1.2** (Phase 1 of the 1.2 upgrade) is about feel and speed:
+
+- **Instant throttle.** The pedals work as soon as you tap Start: GAS starts the engine. A car stopped in a high gear drops straight into first, and the game no longer goes into slow motion when the frame rate dips.
+- **Smooth on High.** The city streams in chunks (detailed buildings are kept in GPU memory only near you) and uses more aggressive levels of detail. The High preset targets a steady 30 fps, and resolution steps no longer see-saw.
+- **A clean, stylised city.** Buildings have smooth colours with crisp framed windows instead of photo textures. Roads are dark, clean PBR asphalt with sharp lane markings. Traffic near you uses the full-detail car models.
+- **10 cars**, led by the **Apex V12** flagship (400 km/h, its own hybrid-V12 sound). Missions now pay enough to buy every car in about an hour.
+- **Nitro** with flames, speed lines and sound. **Wheel rotation** setting (90–900°). A **dashboard** with six game modes.
+
+Since 1.1 every model, sky and ground texture is a **CC0 asset** (Quaternius, Kenney, Poly Haven); sound and music are generated in code. Sources and licences: [docs/ASSET_REPORT.md](docs/ASSET_REPORT.md).
 
 > **Status:** tested headlessly (software rendering) and with unit tests. **Not yet play-tested on a real phone** — see [What still needs a real phone](#what-still-needs-a-real-phone).
 
 | | |
 |---|---|
-| ![Coast Boulevard at sunset](docs/screenshots/01-coast-sunset.jpg) | ![Downtown at night](docs/screenshots/03-downtown-night.jpg) |
-| ![Glass towers at dusk](docs/screenshots/02-downtown-towers.jpg) | ![Ferris wheel at night](docs/screenshots/04-ferris-night.jpg) |
-| ![Solace Overlook](docs/screenshots/05-overlook.jpg) | ![Rain on Meridian Avenue](docs/screenshots/06-rain.jpg) |
-| ![Garage](docs/screenshots/07-garage.jpg) | ![City map](docs/screenshots/08-map.jpg) |
+| ![Dashboard with six game modes](docs/screenshots/01-dashboard.jpg) | ![Apex V12 in the garage](docs/screenshots/02-apex-garage.jpg) |
+| ![Downtown at noon](docs/screenshots/03-downtown-noon.jpg) | ![Coast Boulevard at golden hour](docs/screenshots/04-coast-golden.jpg) |
+| ![Nitro: flames and speed lines](docs/screenshots/05-nitro.jpg) | ![Downtown at night](docs/screenshots/06-downtown-night.jpg) |
+| ![The city from above](docs/screenshots/07-aerial.jpg) | ![Meridian Avenue](docs/screenshots/08-meridian.jpg) |
 
-*Captured from the real game in headless Chromium with software rendering (SwiftShader) — no GPU texture filtering quality, no MSAA on Low. Real GPUs render it smoother and sharper.*
+*Captured from the real game (1.2) in headless Chromium with software rendering (SwiftShader) on High and Medium. Real GPUs render it smoother and sharper.*
 
 ## What's in the game
 
@@ -22,14 +30,16 @@ An original open-world driving game for Android phones. You drive freely through
 | **City** | About 1.6 × 1.1 km of procedurally generated city in nine districts: Downtown towers, Midtown, the Hillcrest and Eastside neighbourhoods, Greenway Park, the Foundry District, Old Harbor with container yards and gantry cranes, the Sunset Strip and Sunset Beach. A full day–night cycle covers sunrise, noon, golden hour and a night of lit windows, streetlights and headlights. Rain showers bring wet roads and thunder. Landmarks include a Ferris wheel on the beach, a "SOLACE BAY" sign on the hills and a lighthouse across the bay. **Ridge Drive** is a hairpin mountain road climbing 92 m to the Solace Overlook, with a view over the whole city. |
 | **Living world** | AI traffic that keeps its lane, obeys the 103 signalised intersections, follows the car ahead and honks when you block it. Pedestrians walk the sidewalks and leap clear of reckless drivers, so nobody ever gets hurt. Gulls, sailboats, a harbour ferry and passing planes. Birdsong by day, crickets at night, waves at the beach. |
 | **Driving** | A real vehicle-dynamics model: non-linear tyre curves, weight transfer, traction-limited drive, automatic gearbox with clutch slip, ABS, handbrake slides and precise low-speed parking. Curbs, grass and sand each change grip and give a bump. |
-| **Six cars** | Pip (hatch, FWD), Marlin (sedan), Ridgeback (pickup, AWD), Bruiser (muscle V8), Vesper GT (flat-six sports car) and Volt S (electric). Each has its own engine sound synthesised from a cylinder-firing model, plus its own torque, gearing and grip. |
+| **Ten cars** | **Apex V12**, the flagship hypercar and your main car: AWD, 0–100 km/h in 2.5 s, limited to 400 km/h, with a carbon aero kit and its own hybrid-V12 voice. Then Pip (hatch), Marlin (sedan), Ridgeback (pickup), Volt S (electric SUV), Interceptor (pursuit special), Bruiser (muscle V8), Raider (armoured off-road truck), Havoc (rally/drift build) and Vesper GT (sports). Each car has its own model, class, physics and synthesised engine sound. |
+| **Nitro** | NITRO button (Shift on keyboard): a 4-second tank that refills over time and from drifts and near misses. It fires exhaust flames, speed lines, a wider field of view and a burner roar. |
+| **Game modes** | The dashboard has six modes. **Parking** and **Mission** are playable now: Parking sends the GPS to a precision-parking lot, and Mission opens the job board. **Highway, Offroad Track, Drift Cuts and Speed Test** have their dashboard cards; their tracks arrive in the next update (Phase 2). |
 | **Jobs** | Taxi fares with a passenger comfort meter and comments, Parcel Rush deliveries against the clock, Precision Parking in packed lots, and Street Sprints with medals. |
-| **Free roam** | 12 postcard spots to discover, 6 speed traps with personal records, a timed Hill Climb up Ridge Drive with medals, plus drift and near-miss rewards. A garage lets you buy cars and pick paint colours. Photo mode adds an orbit camera with time-of-day and weather controls. |
-| **Presentation** | Rotating minimap with GPS routing, a full city map with tap-to-set waypoints, push-button engine start, a draggable steering wheel or buttons or tilt, five camera modes (chase, near, cockpit with live gauges, bumper, cinematic), a three-station generative in-car radio and a cinematic title sequence. |
+| **Free roam** | 12 postcard spots to discover, 6 speed traps with personal records, a timed Hill Climb up Ridge Drive with medals, plus drift and near-miss rewards. A garage lets you buy cars and pick paint colours. Missions pay enough to buy all 10 cars in about an hour of play. Photo mode adds an orbit camera with time-of-day and weather controls. |
+| **Presentation** | Rotating minimap with GPS routing, a full city map with tap-to-set waypoints, engine start (button or just press GAS), a draggable steering wheel with adjustable rotation, or buttons, or tilt, five camera modes (chase, near, cockpit with live gauges, bumper, cinematic), a three-station generative in-car radio and a cinematic title sequence. |
 
 ## Controls
 
-**Touch:** drag the steering wheel. Use the GAS and BRAKE pedals; holding BRAKE at a standstill reverses. The HAND BRAKE button handles slides. Side buttons cover horn, camera, radio and lights. Tap the minimap to open the map.
+**Touch:** drag the steering wheel (Settings → Wheel rotation sets how far it turns). Use the GAS and BRAKE pedals; holding BRAKE at a standstill reverses. Hold NITRO (above GAS) to boost. The HAND BRAKE button handles slides. Side buttons cover horn, camera, radio and lights. Tap the minimap to open the map.
 
 **Keyboard:**
 
@@ -37,6 +47,7 @@ An original open-world driving game for Android phones. You drive freely through
 |---|---|
 | W A S D / arrows | Drive and steer |
 | Space | Handbrake |
+| Shift / N | Nitro |
 | C | Camera |
 | H | Horn |
 | R | Radio |
@@ -56,21 +67,23 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design rationale, the performance b
 src/
   main.js             game state machine + main loop
   config.js           quality presets (low / medium / high) and constants
-  core/               seeded RNG, input, save, perf (dynamic resolution), geometry builder
+  core/               seeded RNG, input, save, perf (dynamic resolution + frame pacing), geometry builder
   world/              layout (road graph, districts), cityPlan (buildings/props), ground raster,
                       collision grid, environment (sky, day-night, ocean, hills), roads, buildings
                       (facade shader), props (instanced), hillroad + ridgeMesh (Ridge Drive),
                       life (gulls, boats, Ferris wheel, sign), weather, env map, distance culler,
-                      kitBuildings (CC0 buildings + texture-array PBR), lod (LOD manager),
-                      skyHdri (HDRI day cycle), surfaces (PBR ground), vegetation (CC0 trees/lights)
+                      kitBuildings (CC0 buildings, clean palettes), lod (LOD manager),
+                      streamer (GPU chunk streaming), skyHdri (HDRI day cycle),
+                      surfaces (clean PBR ground), vegetation (CC0 trees/lights)
   camera/             chase / cockpit / cinematic rig, title sequence
   assets/             runtime asset loader (GLTF + KTX2 + meshopt, logged fallbacks)
   vehicle/            specs, physics, steering (lock/taper/±450° wheel), CC0 car rigs (carAsset,
                       vehicleLibrary), cockpit interior, player car, effects
   traffic/            lane graph + signals, AI traffic (IDM), pedestrians, signal hardware
   audio/              procedural engine/SFX/ambience, generative radio
-  gameplay/           jobs, GPS routing (A*), postcards, speed traps, hill climb, style scoring, markers
-  ui/                 HUD, touch controls, menus, minimap
+  gameplay/           jobs, economy (pay/prices model), nitro, GPS routing (A*), postcards, speed traps,
+                      hill climb, style scoring, markers
+  ui/                 HUD, touch controls (wheel, pedals, nitro), menus (dashboard, garage, settings), minimap
 android/              ~150-line Java WebView shell (fullscreen, haptics, lifecycle, back button)
 scripts/              build-web.mjs (esbuild), build-apk.sh (Gradle-free APK), shot.mjs (headless screenshots),
                       fetch-assets / build-assets / assets-mirror / asset-report (art pipeline)
@@ -105,28 +118,28 @@ node scripts/assets-mirror.mjs restore     # or: fetch the processed assets from
 
 ## Performance
 
-Draw calls and triangles per frame, read from `renderer.info` in headless Chromium (details, method and budgets: [docs/PERFORMANCE.md](docs/PERFORMANCE.md)). These are what the game submits to the GPU, not frame rates.
+Draw calls and triangles per frame, read from `renderer.info` in headless Chromium (details, method and what changed: [docs/PERFORMANCE.md](docs/PERFORMANCE.md)). These are what the game submits to the GPU, not frame rates.
 
 | Tier | Downtown street | Coast Boulevard | Aerial (worst case) | GPU textures* | Target |
 |---|---|---|---|---|---|
-| Low | 103 calls / 262 k tris | 192 / 290 k | 164 / 437 k | 48 MB | 30 fps |
-| Medium | 115 / 336 k | 216 / 388 k | 195 / 571 k | 48 MB | 30 fps |
-| High | ~135 / ~400 k (est., TBD) | ~250 / ~460 k (est., TBD) | ~235 / ~690 k (est., TBD) | ~60 MB (est., TBD) | 60 fps on flagships |
+| Low | 133 calls / 248 k tris | 180 / 211 k | 163 / 336 k | 24 MB | 30 fps |
+| Medium | 145 / 330 k | 194 / 222 k | 176 / 377 k | 24 MB | 30 fps |
+| High | 239 / 617 k | 268 / 350 k | 239 / 447 k | 64 MB | steady 30 fps (60 where possible) |
 
-\* Estimate for ETC2/ASTC as transcoded on Android. **High-tier values are estimates, not yet measured.** Low and Medium sit within the ~150–250 draw calls and 300–600 k triangles that mid-range Android GPUs typically sustain at 30 fps. Load time on the Chromebook is about 18–25 s on Low. The runtime asset set is 146 MB.
+\* Estimate for ETC2/ASTC as transcoded on Android. Detailed building geometry streams in and out: 16–44 MB of the 87 MB is GPU-resident at any spot. Low and Medium sit well inside the ~150–250 draw calls and 300–600 k triangles that mid-range Android GPUs typically sustain at 30 fps; High is at the upper end, and Auto picks Medium on most mid-range phones. The runtime asset set is 74 MB.
 
-Car models (all Quaternius, CC0): Pip = compact car, Marlin = sedan, **Ridgeback = pickup truck**, **Bruiser = striped muscle car**, Vesper GT and Volt S = sports cars. The SUV model is traffic-only.
+Car models (all Quaternius, CC0): Apex V12 = wedge supercar body plus the game's own carbon aero kit, Pip = compact car, Marlin = sedan, Ridgeback = pickup truck, Volt S = SUV, Interceptor = police car (light bar kept), Bruiser = striped muscle car, Raider = armoured pickup, Havoc = armoured sports car, Vesper GT = sports coupe.
 
 ## What still needs a real phone
 
 Everything below was **not** verified, because no Android device was available — only headless Chromium with software rendering:
 
-- **Steering feel** — the ±450° touch wheel and the speed taper are unit-tested (radius < 6 m at 10 km/h, taper, re-centring < 0.5 s) but not felt on a touchscreen.
-- **Camera** — chase lag, cockpit eye point and field of view.
-- **Audio mix** — unchanged from 1.0, but untested against the new visuals.
-- **Frame rate and thermals** — draw calls/triangles/texture memory are measured for Low and Medium ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)); High-tier figures are still estimates (TBD), and actual fps, heat and battery on a mid-range phone are not measured.
-- **Touch latency** of the WebView controls.
-- **Loading time** of the 146 MB of assets from the APK on phone storage.
+- **Throttle feel.** In code, the pedal-to-physics path is now a single frame, and every car moves more than 4 km/h within 0.3 s (unit-tested). The remaining latency of a real touchscreen plus WebView audio has not been felt.
+- **Frame rate and thermals on High.** Draw calls, triangles, streamed geometry and texture memory are measured for all three tiers ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)). Actual fps, the 30 fps target on High, heat and battery have not been measured on a mid-range phone.
+- **Steering feel.** The touch wheel's rotation (now adjustable, 90–900°) and the speed taper are unit-tested, including stability at 400 km/h, but not felt on a touchscreen.
+- **Nitro feel and the Apex at 400 km/h** in the city's streets.
+- **Camera and audio mix.** Chase lag, cockpit view, the new V12 and nitro sounds against the rest of the mix.
+- **Loading time** of the 74 MB of assets from the APK on phone storage.
 
 ## Building
 
