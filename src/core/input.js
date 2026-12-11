@@ -37,6 +37,24 @@ export class Input {
   }
 
   // Edge-triggered: true once per key press.
+  /** Standard-mapping gamepad: left stick steers, RT/LT are the pedals, A is the handbrake. */
+  readGamepad() {
+    const out = { steer: 0, throttle: 0, brake: 0, handbrake: false };
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
+    const pads = nav && nav.getGamepads ? nav.getGamepads() : [];
+    for (const g of pads || []) {
+      if (!g || !g.connected) continue;
+      const x = g.axes[0] || 0;
+      const dead = 0.08;
+      out.steer = Math.abs(x) < dead ? 0 : Math.sign(x) * (Math.abs(x) - dead) / (1 - dead);
+      out.throttle = (g.buttons[7] && g.buttons[7].value) || 0;
+      out.brake = (g.buttons[6] && g.buttons[6].value) || 0;
+      out.handbrake = !!(g.buttons[0] && g.buttons[0].pressed);
+      break;
+    }
+    return out;
+  }
+
   hit(code) {
     return this.pressed.has(code);
   }
@@ -53,12 +71,14 @@ export class Input {
     const kbThrottle = this.down('KeyW', 'ArrowUp') ? 1 : 0;
     const kbBrake = this.down('KeyS', 'ArrowDown') ? 1 : 0;
     const t = this.touch;
-    let steer = this.kbSteer + t.steer;
+    const gp = this.readGamepad();
+    // Every device feeds the same normalised steering value (see steering.js).
+    let steer = this.kbSteer + t.steer + gp.steer;
     if (this.tilt.enabled) steer += this.tilt.steer;
     this.state.steer = clamp(steer * this.sensitivity, -1, 1);
-    this.state.throttle = Math.max(kbThrottle, t.throttle);
-    this.state.brake = Math.max(kbBrake, t.brake);
-    this.state.handbrake = this.down('Space') || t.handbrake;
+    this.state.throttle = Math.max(kbThrottle, t.throttle, gp.throttle);
+    this.state.brake = Math.max(kbBrake, t.brake, gp.brake);
+    this.state.handbrake = this.down('Space') || t.handbrake || gp.handbrake;
   }
 
   endFrame() {

@@ -1,3 +1,4 @@
+import { STEERING_WHEEL_MAX_DEG } from '../vehicle/steering.js';
 // On-screen driving controls (multi-touch via Pointer Events).
 const WHEEL_SVG = `
 <svg viewBox="-100 -100 200 200">
@@ -77,6 +78,11 @@ export class TouchControls {
     }
   }
 
+  /** Touch-wheel rotation (deg) that gives full lock after sensitivity scaling. */
+  lockDeg() {
+    return STEERING_WHEEL_MAX_DEG / Math.max(0.5, this.input.sensitivity || 1);
+  }
+
   bindWheel() {
     const el = this.wheelEl;
     let lastAng = 0;
@@ -97,7 +103,8 @@ export class TouchControls {
       if (d > 180) d -= 360;
       if (d < -180) d += 360;
       lastAng = a;
-      this.angle = Math.max(-200, Math.min(200, this.angle + d));
+      const lim = this.lockDeg();
+      this.angle = Math.max(-lim, Math.min(lim, this.angle + d));
     });
     const up = (e) => {
       if (e.pointerId !== this.wheelPointer) return;
@@ -172,7 +179,7 @@ export class TouchControls {
         if (Math.abs(this.angle) < 0.5) this.angle = 0;
       }
       this.wheelRot.setAttribute('transform', `rotate(${this.angle.toFixed(1)})`);
-      t.steer = Math.max(-1, Math.min(1, this.angle / 150));
+      t.steer = Math.max(-1, Math.min(1, this.angle / STEERING_WHEEL_MAX_DEG));
     } else if (this.mode === 'buttons') {
       let target = 0;
       for (const d of this.heldArrows.values()) target += d;

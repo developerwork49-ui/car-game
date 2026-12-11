@@ -1,5 +1,6 @@
 // The player's car: physics + detailed model + visual suspension, wheels,
 // lights and per-step collision handling.
+import { steeringWheelAngle } from './steering.js';
 import * as THREE from 'three';
 import { VehiclePhysics, SURFACES } from './physics.js';
 import { buildPlayerCar } from './model.js';
@@ -140,7 +141,7 @@ export class PlayerCar {
 
     if (m.interior.group.visible) {
       const it = m.interior;
-      it.wheel.rotation.z = p.steer * 4.2;
+      it.wheel.rotation.z = -steeringWheelAngle(p.steerInput);
       const rpmMax = this.spec.electric ? 15000 : this.spec.redline;
       it.needles[0].rotation.z = Math.PI * 0.75 - Math.min(1, p.rpm / rpmMax) * Math.PI * 1.5;
       it.needles[1].rotation.z = Math.PI * 0.75 - Math.min(1, (p.speed * 3.6) / 260) * Math.PI * 1.5;

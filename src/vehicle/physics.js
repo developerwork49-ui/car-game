@@ -6,6 +6,7 @@
 // Pure JavaScript - no rendering dependencies - so it runs in unit tests.
 // Frame: yaw = 0 faces -z. forward = (-sin yaw, -cos yaw), left = (-cos yaw, sin yaw).
 // Positive yaw rate turns left. Steering input +1 = right.
+import { maxWheelAngle } from './steering.js';
 import { GRAVITY } from '../config.js';
 import { clamp, lerp } from '../core/rng.js';
 
@@ -45,6 +46,7 @@ export class VehiclePhysics {
     this.vz = 0;
     this.r = 0; // yaw rate
     this.steer = 0; // front wheel angle (rad, + = left)
+    this.steerInput = 0; // driver's steering-wheel position (-1..1, + = right)
     this.gear = 1;
     this.rpm = this.spec.idle || 0;
     this.shiftTimer = 0;
@@ -141,8 +143,8 @@ export class VehiclePhysics {
     if (this.gear < 0 && -vxB > 7) throttle = 0;
 
     // ---- steering: speed-sensitive lock and rate ----
-    const lockScale = 1 / (1 + speed / 19);
-    const target = -clamp(input.steer, -1, 1) * s.steerLock * lockScale;
+    this.steerInput = clamp(input.steer, -1, 1);
+    const target = -this.steerInput * maxWheelAngle(s, speed);
     const rate = s.steerSpeed * (Math.abs(target) < Math.abs(this.steer) ? 1.6 : 1.0);
     const dSteer = target - this.steer;
     this.steer += clamp(dSteer, -rate * dt, rate * dt);
@@ -264,7 +266,7 @@ export class VehiclePhysics {
     this.vz += (axB * fz + ayB * lz) * dt;
     this.r += torque / this.inertia * dt;
     // Stability assist: gentle yaw damping that grows with speed.
-    this.r *= 1 - clamp(0.6 + speed * 0.02, 0, 2) * dt;
+    this.r *= 1 - clamp(0.3 + speed * 0.012, 0, 2) * dt;
 
     // ---- low-speed kinematic blend (no jitter, precise parking) ----
     vxB = this.vx * fx + this.vz * fz;
