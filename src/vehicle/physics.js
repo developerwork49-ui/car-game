@@ -20,6 +20,10 @@ export const SURFACES = {
   grass: { grip: 0.62, roll: 6.0 },
   sand: { grip: 0.5, roll: 14.0 },
   water: { grip: 0.3, roll: 60.0 },
+  // Packed dirt (off-road track): loose, slidey, draggy.
+  dirt: { grip: 0.72, roll: 3.2 },
+  // Airborne (jumps): no tyre forces at all.
+  air: { grip: 0, roll: 0, air: true },
 };
 
 export class VehiclePhysics {
@@ -171,7 +175,7 @@ export class VehiclePhysics {
     const fzR = Math.max(0, m * GRAVITY * s.a / L + transfer + down * 0.55);
     // Off-road tyres/suspension shrug off part of the grass/sand penalty.
     const off = s.offroad || 0;
-    const surfGrip = this.surface.grip < 1 ? this.surface.grip + (1 - this.surface.grip) * off * 0.7 : this.surface.grip;
+    const surfGrip = this.surface.air ? 0 : this.surface.grip < 1 ? this.surface.grip + (1 - this.surface.grip) * off * 0.7 : this.surface.grip;
     const mu = s.grip * surfGrip * (1 - 0.16 * this.wet);
 
     // ---- engine, clutch and gearbox ----
@@ -291,7 +295,7 @@ export class VehiclePhysics {
     // ---- low-speed kinematic blend (no jitter, precise parking) ----
     vxB = this.vx * fx + this.vz * fz;
     vyB = this.vx * lx + this.vz * lz;
-    const k = clamp(1 - (Math.abs(vxB) - 1.5) / 5, 0, 1);
+    const k = this.surface.air ? 0 : clamp(1 - (Math.abs(vxB) - 1.5) / 5, 0, 1);
     if (k > 0) {
       const rKin = vxB * Math.tan(this.steer) / L;
       this.r = lerp(this.r, rKin, k);

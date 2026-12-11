@@ -5,8 +5,8 @@ import { SIDEWALK, CURB_H, SHORE_Z, WEST_SHORE_X, XS, COAST_Z, ROAD_TYPES } from
 import { BOUNDS } from './cityPlan.js';
 import { ridgeRoad } from './hillroad.js';
 
-export const SURF = { asphalt: 0, curb: 1, grass: 2, sand: 3, water: 4 };
-export const SURF_NAMES = ['asphalt', 'curb', 'grass', 'sand', 'water'];
+export const SURF = { asphalt: 0, curb: 1, grass: 2, sand: 3, water: 4, dirt: 5 };
+export const SURF_NAMES = ['asphalt', 'curb', 'grass', 'sand', 'water', 'dirt'];
 
 const BEACH_Z0 = COAST_Z + ROAD_TYPES.avenue.halfWidth + SIDEWALK;
 // Beach profile shared by the renderer and the physics so cars sit on the sand.
@@ -102,6 +102,15 @@ export class Ground {
   }
 
   heightAt(x, z) {
+    // Mission stunt ramps sit on top of the street (see gameplay/ramps.js).
+    if (this.ramps && this.ramps.count) {
+      const r = this.ramps.heightAt(x, z);
+      if (r > 0) return this.baseHeightAt(x, z) + r;
+    }
+    return this.baseHeightAt(x, z);
+  }
+
+  baseHeightAt(x, z) {
     if (z < BOUNDS.north + 34) {
       const h = ridgeRoad.surfaceAt(x, z);
       if (h !== null) return h;

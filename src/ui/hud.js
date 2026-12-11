@@ -11,6 +11,7 @@ export class Hud {
     this.el.id = 'hud';
     this.el.innerHTML = `
       <div class="speedlines"></div>
+      <div class="mode-panel glass hidden"></div>
       <div class="hud-top-left">
         <canvas id="minimap" width="150" height="150" class="tap"></canvas>
         <div class="street"><span class="st-name"></span><small class="st-district"></small></div>
@@ -45,7 +46,7 @@ export class Hud {
       mini: q('#minimap'), name: q('.st-name'), district: q('.st-district'), cash: q('.cash'), clock: q('.clock'),
       job: q('.job'), jobLabel: q('.job .label'), jobMeta: q('.job .meta'), arrow: q('.arrow'), speech: q('.speech'),
       drift: q('.drift'), timer: q('.climb-timer'), toasts: q('#toasts'), banner: q('.banner'), bannerKicker: q('.banner small'), bannerText: q('.banner span'),
-      radio: q('.radio-tag'), pcCard: q('.pc-card'), lines: q('.speedlines'), nitroFill: q('.nitro-bar i'), pcName: q('.pc-n'), pcReward: q('.pc-r'), rpm: q('.rpm'), gear: q('.gear'), num: q('.num'), unit: q('.unit'), pause: q('[data-act=pause]'),
+      radio: q('.radio-tag'), pcCard: q('.pc-card'), lines: q('.speedlines'), modePanel: q('.mode-panel'), topLeft: q('.hud-top-left'), nitroFill: q('.nitro-bar i'), pcName: q('.pc-n'), pcReward: q('.pc-r'), rpm: q('.rpm'), gear: q('.gear'), num: q('.num'), unit: q('.unit'), pause: q('[data-act=pause]'),
     };
     this.miniCtx = this.$.mini.getContext('2d');
     // Warm-up: the first minimap draw uploads the whole city image (~0.2 s
@@ -60,6 +61,22 @@ export class Hud {
 
   show(on) {
     this.el.classList.toggle('hidden', !on);
+  }
+
+  /** Track modes: hide the city minimap/street label, show the mode panel. */
+  setTrackMode(on) {
+    this.trackMode = on;
+    this.$.topLeft.classList.toggle('hidden', on);
+    this.$.modePanel.classList.toggle('hidden', !on);
+    this.$.arrow.classList.add('hidden');
+    if (!on) this.$.modePanel.innerHTML = '';
+  }
+
+  modePanel(html) {
+    if (html !== this.lastPanel) {
+      this.lastPanel = html;
+      this.$.modePanel.innerHTML = html;
+    }
   }
 
   /** Nitro meter + speed-line overlay (GPU-composited CSS, no per-frame paint). */
@@ -221,7 +238,7 @@ export class Hud {
     }
     // Minimap at ~15 Hz.
     this.miniTimer -= dt;
-    if (this.miniTimer <= 0 && this.map) {
+    if (this.miniTimer <= 0 && this.map && !this.trackMode) {
       this.miniTimer = 0.066;
       const zoom = 1.9 - Math.min(0.9, p.speed / 40);
       this.map.drawMini(this.miniCtx, 150, p.x, p.z, p.yaw, { ...s.mapState, zoom });

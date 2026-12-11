@@ -468,7 +468,8 @@ export class Traffic {
       const i = near ? nearCounts[a.type]++ : counts[a.type]++;
       const b = a.body;
       this.q.setFromAxisAngle(this.up, b.yaw);
-      this.v.set(b.x, 0, b.z);
+      // Cars roll over mission stunt ramps instead of clipping through them.
+      this.v.set(b.x, this.rampHeight ? this.rampHeight(b.x, b.z) : 0, b.z);
       m.compose(this.v, this.q, this.s);
       mesh.setMatrixAt(i, m);
       this.col.setHex(a.color);

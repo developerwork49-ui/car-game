@@ -10,25 +10,53 @@ const REWARD_NOTE = { taxi: '+ tips', delivery: '+ time bonus', parking: '+ meda
 // system; the four track modes get their gameplay in the next update.
 const svg = (body) => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 export const GAME_MODES = [
-  { id: 'highway', name: 'Highway', color: '#59b8ff', ready: false, desc: 'Flat out on the coastal motorway',
+  { id: 'highway', name: 'Highway', color: '#59b8ff', ready: true, track: true, rules: ['Endless: the motorway never ends', 'Cash for distance, more the faster you go', 'Near misses above 90 km/h pay out and refill nitro', 'Three heavy crashes and the run is over'], desc: 'Flat out on the coastal motorway',
     long: 'A long, fast motorway out of the bay: weave through traffic, chain near misses and keep the nitro lit.',
     icon: svg('<path d="M18 6 L8 42"/><path d="M30 6 L40 42"/><path d="M24 8 v5 M24 19 v6 M24 31 v8"/>') },
-  { id: 'offroad', name: 'Offroad Track', color: '#c9a35a', ready: false, desc: 'Dirt, jumps and hill climbs',
+  { id: 'offroad', name: 'Offroad Track', color: '#c9a35a', ready: true, track: true, rules: ['Two laps of a hilly dirt loop with jumps', 'Hit the checkpoints in order', 'Less grip, more bounce: the Raider loves it', 'Leave the course and you are put back on track'], desc: 'Dirt, jumps and hill climbs',
     long: 'A rough trail up through the hills behind the city: loose dirt, jumps and steep climbs. Bring the Raider.',
     icon: svg('<path d="M4 38 L16 20 L24 30 L31 18 L44 38 Z"/><circle cx="31" cy="11" r="3"/>') },
-  { id: 'drift', name: 'Drift Cuts', color: '#ff6fae', ready: false, desc: 'Link corners, score combos',
+  { id: 'drift', name: 'Drift Cuts', color: '#ff6fae', ready: true, track: true, rules: ['90-second drift session on a wide, tight circuit', 'Keep the slide going to raise the combo multiplier (up to x8)', 'Link drifts within 1.5 s to keep the combo', 'Hitting the tyre walls loses the current drift'], desc: 'Link corners, score combos',
     long: 'Tight harbour-front corners built for sliding: hold angle, link the cuts and build your multiplier.',
     icon: svg('<path d="M8 36 C 8 20, 22 26, 22 14 S 34 8, 40 12"/><path d="M34 6 L40 12 L33 16"/><path d="M6 42 h8 M16 42 h4" stroke-width="2"/>') },
-  { id: 'speed', name: 'Speed Test', color: '#ffb454', ready: false, desc: 'Top speed and 0-100 runs',
+  { id: 'speed', name: 'Speed Test', color: '#ffb454', ready: true, track: true, rules: ['3 km airstrip, launch on green', 'Highest top speed before the runway ends wins', '0-100, 0-200 and 0-300 km/h are timed', 'Two nitro canisters on the first kilometre'], desc: 'Top speed and 0-100 runs',
     long: 'A measured strip for top-speed and acceleration runs with split times. See what 400 km/h feels like.',
     icon: svg('<path d="M8 32 A16 16 0 1 1 40 32"/><path d="M24 30 L33 19"/><circle cx="24" cy="31" r="2.2" fill="currentColor"/>') },
-  { id: 'parking', name: 'Parking', color: '#7be08f', ready: true, desc: 'Precision parking in tight bays',
+  { id: 'parking', name: 'Parking', color: '#7be08f', ready: true, rules: [], desc: 'Precision parking in tight bays',
     long: 'Squeeze into marked bays between parked cars against the clock.',
     icon: svg('<rect x="9" y="7" width="30" height="34" rx="6"/><path d="M20 33 V15 h6 a5 5 0 0 1 0 10 h-6"/>') },
-  { id: 'mission', name: 'Mission', color: '#ff8a5c', ready: true, desc: 'Taxi fares, deliveries, sprints',
+  { id: 'mission', name: 'Mission', color: '#ff8a5c', ready: true, rules: [], desc: 'Taxi fares, deliveries, sprints',
     long: 'Pick a job from the board: taxi fares, parcel runs, parking and street sprints.',
     icon: svg('<path d="M12 42 V6"/><path d="M12 8 h22 l-5 7 5 7 H12"/>') },
 ];
+
+const fmtT = (t) => `${Math.floor(t / 60)}:${(t % 60 < 10 ? '0' : '') + (t % 60).toFixed(1)}`;
+
+/** Result-screen speedometer: arc to the top speed, 0-100 time below. */
+function speedGauge(top, t100) {
+  const max = 420;
+  const a0 = Math.PI * 0.8;
+  const a1 = Math.PI * 2.2;
+  const pt = (a, r) => `${(100 + Math.cos(a) * r).toFixed(1)} ${(100 + Math.sin(a) * r).toFixed(1)}`;
+  const at = a0 + (a1 - a0) * Math.min(1, top / max);
+  const ticks = [];
+  for (let v = 0; v <= max; v += 50) {
+    const a = a0 + (a1 - a0) * (v / max);
+    ticks.push(`<path d="M ${pt(a, 70)} L ${pt(a, 80)}" stroke="rgba(255,255,255,0.5)" stroke-width="2"/>`);
+    if (v % 100 === 0) ticks.push(`<text x="${(100 + Math.cos(a) * 58).toFixed(1)}" y="${(104 + Math.sin(a) * 58).toFixed(1)}" fill="rgba(255,255,255,0.6)" font-size="9" text-anchor="middle">${v}</text>`);
+  }
+  return `<svg class="gauge" viewBox="0 0 200 170">
+    <path d="M ${pt(a0, 86)} A 86 86 0 1 1 ${pt(a1, 86)}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M ${pt(a0, 86)} A 86 86 0 ${at - a0 > Math.PI ? 1 : 0} 1 ${pt(at, 86)}" fill="none" stroke="url(#gg)" stroke-width="10" stroke-linecap="round"/>
+    <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#6fd3ff"/><stop offset="0.6" stop-color="#ffb454"/><stop offset="1" stop-color="#ff4a3a"/></linearGradient></defs>
+    ${ticks.join('')}
+    <path d="M 100 100 L ${pt(at, 66)}" stroke="#ff6a3a" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="100" cy="100" r="6" fill="#ff6a3a"/>
+    <text x="100" y="134" text-anchor="middle" fill="#fff" font-size="26" font-weight="800">${top}</text>
+    <text x="100" y="148" text-anchor="middle" fill="rgba(255,255,255,0.6)" font-size="8" letter-spacing="2">TOP KM/H</text>
+    <text x="100" y="165" text-anchor="middle" fill="#ffb454" font-size="11" font-weight="700">0-100 km/h  ${t100 ? t100.toFixed(2) + ' s' : '—'}</text>
+  </svg>`;
+}
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -103,9 +131,107 @@ export class Menus {
     this.on(scr, '[data-a=settings]', () => this.settings('title'));
     this.on(scr, '[data-mode]', (el) => {
       const m = GAME_MODES.find((x) => x.id === el.dataset.mode);
-      if (m.ready) g.startMode(m.id);
+      if (m.track) this.modeLobby(m);
+      else if (m.ready) g.startMode(m.id);
       else this.comingSoon(m);
     });
+  }
+
+  // ---------------- track modes: loading, lobby, results ----------------
+  loading(text) {
+    this.mount('loading', `<div class="panel glass loading-panel"><div class="spinner"></div><div class="kicker">${esc(text)}</div></div>`);
+  }
+
+  modeLobby(m) {
+    const g = this.game;
+    const rec = (g.save.modes || {})[m.id] || {};
+    const car = CARS.find((c) => c.id === g.save.car) || CARS[0];
+    const density = g.save.settings.trafficDensity ?? 50;
+    const recLine = {
+      highway: rec.dist ? `Best run: ${(rec.dist / 1000).toFixed(2)} km \u2022 $${(rec.cash || 0).toLocaleString('en-US')}` : 'No runs yet',
+      offroad: rec.time ? `Best time: ${fmtT(rec.time)}` : 'No finishes yet',
+      drift: rec.score ? `Best score: ${Math.round(rec.score).toLocaleString('en-US')}` : 'No sessions yet',
+      speed: rec.top ? `Best: ${rec.top} km/h${rec.t100 ? ` \u2022 0-100 in ${rec.t100.toFixed(2)} s` : ''}` : 'No runs yet',
+    }[m.id] || '';
+    const extra = m.id === 'highway'
+      ? `<div class="set-row"><span>Traffic density <small class="kicker"><b data-show="density">${density}%</b></small></span><input type="range" min="0" max="100" step="5" value="${density}" data-density></div>`
+      : '';
+    const scr = this.mount('lobby', `
+      <div class="panel glass lobby" style="--mc:${m.color}">
+        <div class="lobby-head">
+          <div class="mode-icon big">${m.icon}</div>
+          <div><div class="kicker">Game mode</div><h2>${esc(m.name)}</h2></div>
+        </div>
+        <p class="blurb">${esc(m.long)}</p>
+        <ul class="lobby-rules">${m.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+        ${extra}
+        <div class="set-row"><span>Car</span><span><b>${esc(car.name)}</b> <small class="kicker">${esc(car.class)}</small> <button class="btn small" data-a="garage">Change</button></span></div>
+        <div class="kicker">${esc(recLine)}</div>
+        <div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end">
+          <button class="btn" data-a="back">Back</button>
+          <button class="btn primary" data-a="start">Start</button>
+        </div>
+      </div>`);
+    const slider = scr.querySelector('[data-density]');
+    if (slider) {
+      slider.addEventListener('input', () => {
+        g.save.settings.trafficDensity = Number(slider.value);
+        scr.querySelector('[data-show=density]').textContent = `${slider.value}%`;
+      });
+    }
+    this.on(scr, '[data-a=back]', () => this.title());
+    this.on(scr, '[data-a=garage]', () => g.openGarage('title'));
+    this.on(scr, '[data-a=start]', () => {
+      g.persist();
+      g.enterTrack(m.id, { title: m.name, density: (g.save.settings.trafficDensity ?? 50) / 100 });
+    });
+  }
+
+  modeResult(r) {
+    const g = this.game;
+    const gauge = r.big ? speedGauge(r.big.top, r.big.t100) : '';
+    const rows = r.rows.map(([k, v]) => `<div class="res-row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+    const scr = this.mount('mode-result', `
+      <div class="result glass mode-result">
+        <div class="kicker">${esc(r.title)}${r.newRecord ? ' \u2022 <span class="new-rec">New record!</span>' : ''}</div>
+        ${gauge}
+        <div class="res-rows">${rows}</div>
+        <div class="pay">+$${r.cash.toLocaleString('en-US')}</div>
+        <div style="margin-top:12px;display:flex;gap:10px;justify-content:center">
+          <button class="btn" data-a="dash">Dashboard</button>
+          <button class="btn primary" data-a="retry">Retry</button>
+        </div>
+      </div>`, 'clear');
+    this.on(scr, '[data-a=retry]', () => g.restartTrack());
+    this.on(scr, '[data-a=dash]', () => g.toTitle());
+  }
+
+  trackPause() {
+    const g = this.game;
+    const endLabel = g.trackId === 'highway' ? 'End run &amp; collect' : 'Restart';
+    const scr = this.mount('pause', `
+      <div class="panel glass">
+        <div class="kicker">Paused</div>
+        <h2>${esc(g.track.name || 'Track')}</h2>
+        <div class="pause-grid">
+          <button class="btn primary" data-a="resume">Resume</button>
+          <button class="btn" data-a="end">${endLabel}</button>
+          ${g.trackId === 'highway' ? '<button class="btn" data-a="restart">Restart</button>' : ''}
+          <button class="btn" data-a="settings">Settings</button>
+          <button class="btn" data-a="quit">Quit to dashboard</button>
+        </div>
+      </div>`);
+    this.on(scr, '[data-a=resume]', () => g.resume());
+    this.on(scr, '[data-a=restart]', () => g.restartTrack());
+    this.on(scr, '[data-a=end]', () => {
+      if (g.trackId === 'highway') {
+        g.track.finished = true;
+        g.state = 'drive';
+        g.finishTrack();
+      } else g.restartTrack();
+    });
+    this.on(scr, '[data-a=settings]', () => this.settings('pause'));
+    this.on(scr, '[data-a=quit]', () => g.toTitle());
   }
 
   comingSoon(m) {
@@ -129,6 +255,10 @@ export class Menus {
   // ---------------- pause ----------------
   pause() {
     const g = this.game;
+    if (g.track) {
+      this.trackPause();
+      return;
+    }
     const st = g.save.stats;
     const scr = this.mount('pause', `
       <div class="panel glass">

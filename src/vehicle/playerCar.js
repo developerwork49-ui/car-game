@@ -6,7 +6,7 @@ import { VehiclePhysics, SURFACES } from './physics.js';
 import { buildPlayerCar } from './model.js';
 import { resolveStatic } from '../world/collision.js';
 import { SURF, SURF_NAMES } from '../world/ground.js';
-import { PHYSICS_HZ } from '../config.js';
+import { PHYSICS_HZ, GRAVITY } from '../config.js';
 import { clamp, lerp } from '../core/rng.js';
 import { shared } from '../world/environment.js';
 import { glowMaterial } from '../world/props.js';
@@ -25,7 +25,9 @@ export class PlayerCar {
     this.suspension = { y: 0, vy: 0, pitch: 0, roll: 0, pitchV: 0, rollV: 0 };
     this.groundY = 0;
     this.surfaceType = SURF.asphalt;
-    this.events = { impact: 0, curb: 0, splash: false };
+    this.events = { impact: 0, curb: 0, splash: false, takeoff: false, landing: 0, airtime: 0, rough: 0 };
+    // Vertical state for jumps (only on grounds with ramps: ground.jumps).
+    this.air = { airborne: false, y: 0, vy: 0, time: 0 };
     this.lightsOn = false;
     this.headlightPool = makeHeadlightPool();
     scene.add(this.headlightPool);
@@ -68,6 +70,9 @@ export class PlayerCar {
     this.accum = 0;
     this.suspension.y = 0;
     this.suspension.vy = 0;
+    this.air.airborne = false;
+    this.air.vy = 0;
+    this.air.time = 0;
   }
 
   /**
@@ -77,15 +82,24 @@ export class PlayerCar {
    */
   update(dt, input, world) {
     const p = this.physics;
-    this.events.impact = 0;
-    this.events.curb = 0;
+    const ev = this.events;
+    // Tracks may soften the (visual) suspension, e.g. long-travel off-road.
+    this.susp = world.ground.suspension || null;
+    ev.impact = 0;
+    ev.curb = 0;
+    ev.takeoff = false;
+    ev.landing = 0;
+    ev.airtime = 0;
+    ev.rough = 0;
     this.accum += dt;
     let steps = 0;
+    const flying = this.air.airborne;
     while (this.accum >= STEP && steps < MAX_STEPS) {
       const type = world.ground.typeAt(p.x, p.z);
       this.surfaceType = type;
-      p.surface = SURFACES[SURF_NAMES[type]];
-      if (steps === 0) {
+      p.surface = flying ? SURFACES.air : SURFACES[SURF_NAMES[type]];
+      if (flying) p.grade = 0;
+      else if (steps === 0) {
         // Road grade along the heading (for hill climbs).
         const fx = -Math.sin(p.yaw);
         const fz = -Math.cos(p.yaw);
@@ -105,15 +119,74 @@ export class PlayerCar {
 
     // Ground height under the car (curb bumps feed the suspension).
     const gh = world.ground.heightAt(p.x, p.z);
-    if (Math.abs(gh - this.groundY) > 0.08 && p.speed > 1 && gh > -0.5) {
+    if (world.ground.jumps) {
+      this.updateAir(dt, world.ground, gh);
+    } else if (Math.abs(gh - this.groundY) > 0.08 && p.speed > 1 && gh > -0.5) {
       this.events.curb = Math.abs(gh - this.groundY) * p.speed;
       this.suspension.vy += (this.groundY - gh) * 6 + Math.sign(gh - this.groundY) * 0.6;
     }
     // Smooth slopes are followed exactly; steps (curbs) ease in for a bump.
-    if (Math.abs(gh - this.groundY) < 0.12 || Math.abs(this.physics.grade) > 0.02) this.groundY = gh;
+    if (world.ground.jumps) this.groundY = this.air.y;
+    else if (Math.abs(gh - this.groundY) < 0.12 || Math.abs(this.physics.grade) > 0.02) this.groundY = gh;
     else this.groundY = lerp(this.groundY, gh, clamp(dt * 14, 0, 1));
+    // Rough tracks: the suspension chatters with speed (visual + camera).
+    if (world.ground.roughness && !this.air.airborne) {
+      const r = world.ground.roughness(p.x, p.z) * Math.min(1, p.speed / 25);
+      if (r > 0) {
+        const s = this.suspension;
+        s.vy += (Math.random() - 0.5) * r * 2.4;
+        s.pitchV += (Math.random() - 0.5) * r * 0.9;
+        s.rollV += (Math.random() - 0.5) * r * 0.9;
+        ev.rough = r;
+      }
+    }
     this.events.splash = world.ground.typeAt(p.x, p.z) === SURF.water && gh < -0.5;
     this.updateVisuals(dt);
+  }
+
+  /**
+   * Jumps: while on the ground the car carries the vertical speed the slope
+   * imposes (forward speed × slope measured behind the car, so curb steps
+   * never count). When the ground falls away faster than a ballistic arc -
+   * the lip of a ramp - the car takes off; tyres have no grip until it lands.
+   */
+  updateAir(dt, ground, gh) {
+    const p = this.physics;
+    const A = this.air;
+    const ev = this.events;
+    if (A.airborne) {
+      A.vy -= GRAVITY * dt;
+      A.y += A.vy * dt;
+      A.time += dt;
+      if (A.y <= gh) {
+        ev.landing = Math.max(0, -A.vy);
+        ev.airtime = A.time;
+        A.airborne = false;
+        A.y = gh;
+        A.vy = 0;
+        // Suspension takes the landing.
+        this.suspension.vy -= Math.min(6, ev.landing * 0.55);
+        this.suspension.pitchV -= Math.min(1.5, ev.landing * 0.12);
+        if (ev.landing > 3) ev.impact = Math.max(ev.impact, ev.landing * 0.8);
+      }
+      return;
+    }
+    const fx = -Math.sin(p.yaw);
+    const fz = -Math.cos(p.yaw);
+    const back = ground.heightAt(p.x - fx * 1.5, p.z - fz * 1.5);
+    let slope = (gh - back) / 1.5;
+    if (Math.abs(slope) > 0.6) slope = 0;
+    const pred = A.y + A.vy * dt - 0.5 * GRAVITY * dt * dt;
+    if (A.vy > 1.2 && pred > gh + 0.05) {
+      A.airborne = true;
+      A.time = 0;
+      A.y = pred;
+      A.vy -= GRAVITY * dt;
+      ev.takeoff = true;
+      return;
+    }
+    A.y = gh;
+    A.vy = p.forwardSpeed * slope;
   }
 
   updateVisuals(dt) {
@@ -121,13 +194,13 @@ export class PlayerCar {
     const m = this.model;
     const s = this.suspension;
     // Spring-damper suspension driven by acceleration (pitch/roll) and bumps.
-    const k = 70;
-    const c = 9;
+    const k = this.susp ? this.susp.k : 70;
+    const c = this.susp ? this.susp.c : 9;
     const tgtPitch = clamp(p.ax * 0.011, -0.07, 0.07); // nose up on accel (rotation.x +)
     const tgtRoll = clamp(-p.ay * 0.012, -0.08, 0.08);
     s.pitchV += ((tgtPitch - s.pitch) * k - s.pitchV * c) * dt;
     s.rollV += ((tgtRoll - s.roll) * k - s.rollV * c) * dt;
-    s.vy += (-s.y * 90 - s.vy * 10) * dt;
+    s.vy += (-s.y * (this.susp ? this.susp.heave : 90) - s.vy * (this.susp ? this.susp.heaveC : 10)) * dt;
     s.pitch += s.pitchV * dt;
     s.roll += s.rollV * dt;
     s.y += s.vy * dt;
@@ -135,7 +208,9 @@ export class PlayerCar {
     m.root.position.set(p.x, this.groundY, p.z);
     m.root.rotation.order = 'YXZ';
     m.root.rotation.y = p.yaw;
-    this.pitch = lerp(this.pitch || 0, Math.atan(p.grade || 0), clamp(dt * 10, 0, 1));
+    // In the air the nose follows the arc; on the ground, the road's grade.
+    const tgtGrade = this.air.airborne ? Math.atan2(this.air.vy, Math.max(6, p.speed)) * 0.8 : Math.atan(p.grade || 0);
+    this.pitch = lerp(this.pitch || 0, tgtGrade, clamp(dt * (this.air.airborne ? 4 : 10), 0, 1));
     m.root.rotation.x = this.pitch;
     m.body.rotation.x = s.pitch;
     m.body.rotation.z = s.roll;

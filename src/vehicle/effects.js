@@ -196,7 +196,7 @@ export class Effects {
     const fz = -Math.cos(p.yaw);
     const rx = Math.cos(p.yaw);
     const rz = -Math.sin(p.yaw);
-    const loose = surface === 'grass' || surface === 'sand';
+    const loose = surface === 'grass' || surface === 'sand' || surface === 'dirt';
     const paved = surface === 'asphalt' || surface === 'curb';
     const y = car.groundY + 0.025;
     for (const w of car.model.wheels) {
@@ -213,8 +213,13 @@ export class Effects {
         this.emit(wx - fx * 0.3, y + 0.25, wz - fz * 0.3, (Math.random() - 0.5) * 1.2 - p.vx * 0.1, 0.6 + Math.random() * 0.6, (Math.random() - 0.5) * 1.2 - p.vz * 0.1, 0.9, 1.6 + Math.random(), [0.86, 0.86, 0.88], 0.32 * k, 2.6);
       }
       if (loose && p.speed > 4 && rear && Math.random() < dt * 12 * Math.min(1, p.speed / 20)) {
-        const c = surface === 'sand' ? [0.86, 0.78, 0.6] : [0.48, 0.42, 0.3];
+        const c = surface === 'sand' ? [0.86, 0.78, 0.6] : surface === 'dirt' ? [0.62, 0.5, 0.36] : [0.48, 0.42, 0.3];
         this.emit(wx - fx * 0.4, y + 0.2, wz - fz * 0.4, -p.vx * 0.15 + (Math.random() - 0.5), 0.8 + Math.random(), -p.vz * 0.15 + (Math.random() - 0.5), 0.6, 1.2, c, 0.5, 2.2);
+      }
+      // Dirt tracks: thick dust plumes from every wheel, bigger when sliding.
+      if (surface === 'dirt' && p.speed > 3 && Math.random() < dt * (10 + p.speed * 0.9 + p.skid * 25)) {
+        const s = 0.9 + Math.min(1.6, p.speed / 18) + p.skid;
+        this.emit(wx - fx * 0.5, y + 0.15, wz - fz * 0.5, -p.vx * 0.12 + (Math.random() - 0.5) * 1.5, 0.6 + Math.random() * 1.2, -p.vz * 0.12 + (Math.random() - 0.5) * 1.5, s, 1.6 + Math.random() * 1.2, [0.66, 0.54, 0.38], 0.42, 3.2);
       }
     }
     // Exhaust: puffs under load, visible at low speed.

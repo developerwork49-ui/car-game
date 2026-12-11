@@ -30,6 +30,10 @@ import { findRoute } from './gameplay/route.js';
 import { Discovery, Style, SpeedTraps, SPEED_TRAPS, POSTCARDS, HillClimb } from './gameplay/discovery.js';
 import { Marker, BayMarker } from './gameplay/markers.js';
 import { Nitro } from './gameplay/nitro.js';
+import { PICKUP, NitroPickups } from './gameplay/pickups.js';
+import { RampField } from './gameplay/ramps.js';
+import { planExtras } from './gameplay/missionExtras.js';
+import { createMode, TRACK_MODES } from './modes/registry.js';
 import { setWheelRotation } from './vehicle/steering.js';
 import { MapRenderer } from './ui/minimap.js';
 import { Hud } from './ui/hud.js';
@@ -153,6 +157,13 @@ class Game {
         this.discovery = new Discovery(this.save);
         this.style = new Style();
         this.nitro = new Nitro();
+        // Mission extras: stunt ramps (part of the city ground) and nitro canisters.
+        this.missionRamps = new RampField();
+        this.scene.add(this.missionRamps.group);
+        this.world.ground.ramps = this.missionRamps;
+        this.missionPickups = new NitroPickups(32);
+        this.scene.add(this.missionPickups.group);
+        this.traffic.rampHeight = (x, z) => (this.missionRamps.count ? this.missionRamps.heightAt(x, z) : 0);
         this.traps = new SpeedTraps(this.save);
         this.climb = new HillClimb(this.save);
         this.addTrapMarkers();
@@ -350,6 +361,11 @@ class Game {
         this.pause();
         return 'handled';
       }
+      if (this.track && this.menus.current === 'mode-result') {
+        this.toTitle();
+        return 'handled';
+      }
+      if (this.state === 'loading-track') return 'handled';
       if (this.state === 'garage') {
         this.closeGarage(this.garageFrom);
         return 'handled';
@@ -382,6 +398,10 @@ class Game {
 
   // ---------------- state transitions ----------------
   toTitle() {
+    this.trackToken = (this.trackToken || 0) + 1; // cancels a track still loading
+    if (this.track) {
+      this.exitTrack(false);
+    }
     this.persist();
     this.state = 'title';
     this.hud.show(false);
@@ -424,6 +444,201 @@ class Game {
     // Pedals are live straight away: pressing GAS starts the engine and the
     // car pulls away the moment it catches if the pedal is still held.
     this.touch.show(this.isTouch);
+  }
+
+  // ---------------- track modes (Phase 2) ----------------
+  /** Build a track mode's world, hide the city and start the run. */
+  async enterTrack(id, opts = {}) {
+    if (!TRACK_MODES[id]) return;
+    if (this.track) this.exitTrack(false);
+    this.menus.loading(`Building ${opts.title || 'track'}...`);
+    this.state = 'loading-track';
+    const token = (this.trackToken = (this.trackToken || 0) + 1);
+    await nextFrame();
+    await nextFrame();
+    const t0 = performance.now();
+    const mode = createMode(id, this, opts);
+    mode.name = opts.title || id;
+    await mode.build();
+    this.trackBuildMs = Math.round(performance.now() - t0);
+    // Left the loading screen meanwhile (or another track was requested): drop it.
+    if (token !== this.trackToken || this.state !== 'loading-track') {
+      mode.dispose();
+      return;
+    }
+    const p = this.player.physics;
+    this.cityReturn = this.cityReturn || { x: p.x, z: p.z, yaw: p.yaw, engineOn: p.engineOn };
+    this.setCityVisible(false);
+    this.scene.add(mode.group);
+    this.track = mode;
+    this.trackId = id;
+    this.trackOpts = opts;
+    this.restartTrack();
+  }
+
+  restartTrack() {
+    const t = this.track;
+    if (!t) return;
+    const sp = t.start();
+    this.player.teleport(sp.x, sp.z, sp.yaw);
+    this.player.physics.engineOn = true;
+    this.player.groundY = t.heightAt(sp.x, sp.z);
+    this.player.air.y = this.player.groundY;
+    this.player.updateVisuals(0);
+    this.effects.clearMarks();
+    this.nitro.tank = 1;
+    this.trackDone = false;
+    this.resultTimer = 0;
+    this.panelTimer = 0;
+    this.menus.close();
+    this.state = 'drive';
+    this.rig.mode = this.save.settings.camera || 'chase';
+    this.player.setCockpit(this.rig.mode === 'cockpit');
+    this.rig.collision = t.collision;
+    this.rig.snap(this.player);
+    this.startBtn.classList.add('hidden');
+    this.hud.setTrackMode(true);
+    this.hud.show(true);
+    this.touch.show(this.isTouch);
+    this.audio.unlock();
+    if (this.audio.ready && (!this.audio.engine || this.audio.engine.spec !== this.player.spec)) this.audio.setEngine(this.player.spec);
+  }
+
+  /** Tear the track down and put the car back where it was in the city. */
+  exitTrack(toTitle = true) {
+    const t = this.track;
+    if (!t) return;
+    this.scene.remove(t.group);
+    t.dispose();
+    this.track = null;
+    this.setCityVisible(true);
+    this.hud.setTrackMode(false);
+    this.rig.collision = this.world.collision;
+    this.effects.clearMarks();
+    const r = this.cityReturn || SPAWN;
+    this.cityReturn = null;
+    this.player.teleport(r.x, r.z, r.yaw);
+    this.player.physics.engineOn = !!r.engineOn;
+    this.player.groundY = this.world.ground.heightAt(r.x, r.z);
+    this.player.air.y = this.player.groundY;
+    this.player.updateVisuals(0);
+    this.culler.timer = 0;
+    this.traffic.populate(r.x, r.z);
+    this.peds.peds.length = 0;
+    this.rig.snap(this.player);
+    if (toTitle) this.toTitle();
+  }
+
+  /** Run over: bank the cash, keep records, show the results screen. */
+  finishTrack() {
+    const t = this.track;
+    const res = t.result();
+    res.cash = Math.max(0, Math.round(res.cash || 0));
+    this.save.cash += res.cash;
+    const rec = res.record;
+    if (rec) {
+      const m = (this.save.modes = this.save.modes || {});
+      const prev = m[rec.key] || {};
+      res.newRecord = false;
+      for (const [k, v] of Object.entries(rec)) {
+        if (k === 'key' || v === null || v === undefined) continue;
+        const lowerBetter = k === 't100' || k === 'time';
+        const better = prev[k] === undefined || (lowerBetter ? v < prev[k] : v > prev[k]);
+        if (better) {
+          prev[k] = v;
+          res.newRecord = true;
+        }
+      }
+      m[rec.key] = prev;
+      res.best = prev;
+    }
+    this.persist();
+    this.audio.ui(res.cash > 0 ? 'success' : 'checkpoint');
+    this.modal();
+    this.menus.modeResult(res);
+  }
+
+  /** Hide/restore everything that belongs to the city (sky, sun and the car stay). */
+  setCityVisible(on) {
+    if (on) {
+      for (const o of this.hiddenCity || []) o.visible = true;
+      this.hiddenCity = [];
+      return;
+    }
+    const pl = this.player;
+    const keep = new Set([this.env.sky, this.env.hemi, this.env.sun, this.env.sun.target, pl.model.root, pl.headlightPool, pl.headGlow, pl.tailGlow,
+      this.effects.skid, this.effects.points, this.weather.mesh]);
+    this.hiddenCity = [];
+    for (const o of this.scene.children) {
+      if (keep.has(o) || !o.visible) continue;
+      o.visible = false;
+      this.hiddenCity.push(o);
+    }
+  }
+
+  updateTrack(dt, ev, driving) {
+    const t = this.track;
+    const p = this.player.physics;
+    const events = [];
+    t.time += dt;
+    t.update(dt, { p, player: this.player, ev, events, dt, driving, boosting: p.boosting, input: this.input.state });
+    for (const e of events) {
+      if (e.type === 'toast') this.hud.toast(e.text, e.tone || 'info');
+      else if (e.type === 'nitro') {
+        this.nitro.reward(PICKUP.refill);
+        this.audio.ui('pickup');
+        this.hud.toast('NITRO +35%', 'info');
+        this.haptic(20);
+      } else if (e.type === 'go') {
+        this.audio.ui('go');
+        this.haptic(60);
+      } else if (e.type === 'beep') this.audio.ui('beep');
+      else if (e.type === 'checkpoint') {
+        this.audio.ui('checkpoint');
+        this.haptic(25);
+        if (e.text) this.hud.toast(e.text, 'good');
+      } else if (e.type === 'nearMiss') {
+        this.audio.ui('nearmiss');
+        this.nitro.reward(0.08);
+        this.hud.toast(e.text, 'good');
+      } else if (e.type === 'combo') this.audio.ui('combo');
+      else if (e.type === 'reset') {
+        this.player.teleport(e.x, e.z, e.yaw);
+        this.player.physics.engineOn = true;
+        this.player.groundY = t.heightAt(e.x, e.z);
+        this.player.air.y = this.player.groundY;
+        this.rig.snap(this.player);
+        this.hud.toast(e.text || 'Back on track', 'info');
+      } else if (e.type === 'shift') {
+        // Floating origin: everything moved by (dx, dz).
+        this.player.physics.x += e.dx;
+        this.player.physics.z += e.dz;
+        this.rig.pos.x += e.dx;
+        this.rig.pos.z += e.dz;
+        this.camera.position.x += e.dx;
+        this.camera.position.z += e.dz;
+        this.effects.clearMarks();
+        this.player.updateVisuals(0);
+      }
+    }
+    if (driving) {
+      this.save.stats.distance += p.speed * dt;
+      this.save.stats.topSpeed = Math.max(this.save.stats.topSpeed, p.speed);
+      this.save.stats.playTime += dt;
+    }
+    this.panelTimer -= dt;
+    if (this.panelTimer <= 0) {
+      this.panelTimer = 0.25;
+      this.hud.modePanel(t.panel());
+    }
+    if (t.finished && !this.trackDone) {
+      this.trackDone = true;
+      this.resultTimer = 1.4;
+    }
+    if (this.trackDone && this.resultTimer > 0) {
+      this.resultTimer -= dt;
+      if (this.resultTimer <= 0 && this.state === 'drive') this.finishTrack();
+    }
   }
 
   /** Dashboard modes that run on existing gameplay (Parking, Mission). */
@@ -755,10 +970,45 @@ class Game {
     };
   }
 
+  /** Ramps + nitro canisters along a mission route. */
+  applyExtras(pts, opts) {
+    this.clearExtras();
+    const plan = planExtras(pts, opts);
+    for (const r of plan.ramps) this.missionRamps.add({ ...r, baseY: this.world.ground.baseHeightAt(r.x, r.z) });
+    for (const pk of plan.pickups) this.missionPickups.add(pk.x, pk.z, this.world.ground.baseHeightAt(pk.x, pk.z), { respawn: false });
+    this.world.ground.jumps = this.missionRamps.count > 0;
+    if (plan.ramps.length) this.hud.toast(`${plan.ramps.length} stunt ramp${plan.ramps.length > 1 ? 's' : ''} + nitro on your route`, 'info');
+    return plan;
+  }
+
+  clearExtras() {
+    if (!this.missionRamps) return;
+    this.missionRamps.clear();
+    this.missionPickups.clear();
+    this.world.ground.jumps = false;
+  }
+
+  /** Route polyline for a job (sprint gates, or GPS legs through the stops). */
+  jobRoute(job, from) {
+    const o = job.offer;
+    if (job.kind === 'sprint') return o.gates;
+    const legs = [];
+    const stops = job.kind === 'delivery' ? o.stops : o.dest ? [o.dest] : [];
+    let a = from;
+    for (const b of stops) {
+      const r = findRoute(this.world.layout, a.x, a.z, b.x, b.z);
+      if (legs.length) r.shift();
+      legs.push(...r);
+      a = b;
+    }
+    return legs;
+  }
+
   onJobEvent(ev) {
     const hud = this.hud;
     switch (ev.type) {
       case 'start':
+        if (ev.job.kind === 'sprint' || ev.job.kind === 'delivery') this.applyExtras(this.jobRoute(ev.job, ev.job.offer.start), { ramps: true });
         this.waypoint = null;
         this.routeTimer = 0;
         hud.toast(JOB_TYPES[ev.job.kind].label.toUpperCase(), 'gold');
@@ -767,6 +1017,8 @@ class Game {
         if (ev.job.kind === 'sprint') hud.toast('GO!', 'good');
         break;
       case 'pickup':
+        // Taxi: nitro canisters along the fare (no ramps - think of the passenger).
+        this.applyExtras(this.jobRoute(ev.job, ev.job.offer.start), { ramps: false });
         this.audio.ui('door');
         hud.say(ev.job.offer.name, `Hi! Take me to ${ev.job.offer.place}, please.`);
         this.routeTimer = 0;
@@ -783,11 +1035,13 @@ class Game {
         hud.toast(ev.text, ev.tone);
         break;
       case 'cancel':
+        this.clearExtras();
         this.bayMarker.hide();
         this.routeTimer = 0;
         break;
       case 'finish': {
         const r = ev.result;
+        this.clearExtras();
         this.bayMarker.hide();
         this.routeTimer = 0;
         if (r.success) {
@@ -898,25 +1152,31 @@ class Game {
         if (e.type === 'thunder') this.audio.thunder(e.delay);
         if (e.type === 'rainStart' && this.state === 'drive') this.hud.toast('Rain rolling in. Roads are slippery', 'info');
       }
-      this.life.update(dt, this.env.night, this.player.position);
+      if (!this.track) this.life.update(dt, this.env.night, this.player.position);
       // The ferry sounds its horn now and then.
       this.hornTimer = (this.hornTimer ?? 40) - dt;
-      if (this.hornTimer <= 0 && this.state === 'drive') {
+      if (this.hornTimer <= 0 && this.state === 'drive' && !this.track) {
         this.hornTimer = 70 + Math.random() * 60;
         const fp = this.life.ferry.position;
         this.audio.shipHorn(Math.hypot(fp.x - p.x, fp.z - p.z));
       }
-      this.signals.update(this.traffic.time);
-      this.traffic.render(this.env.night, this.camera.position);
-      this.peds.render();
+      if (!this.track) {
+        this.signals.update(this.traffic.time);
+        this.traffic.render(this.env.night, this.camera.position);
+        this.peds.render();
+      }
       this.effects.update(dt);
     }
     this.env.update(dt, this.clock, this.state === 'title' && !this.freezeCam ? this.titleFocus : this.player.position);
     if (this.weather.flash > 0) this.renderer.toneMappingExposure += this.weather.flash * 1.4;
-    const lodForce = this.culler.timer <= 0; // teleports reset the culler timer
-    this.culler.update(dt, this.camera.position);
-    if (this.world.lod) this.world.lod.update(dt, this.camera.position, lodForce);
-    if (this.world.streamer) this.world.streamer.update(this.camera.position, lodForce);
+    // City LOD/culling/streaming is paused while a track replaces the city.
+    if (!this.track) {
+      const lodForce = this.culler.timer <= 0; // teleports reset the culler timer
+      this.culler.update(dt, this.camera.position);
+      if (this.world.lod) this.world.lod.update(dt, this.camera.position, lodForce);
+      if (this.world.streamer) this.world.streamer.update(this.camera.position, lodForce);
+    }
+    if (this.track && this.track.frame) this.track.frame(dt, this.camera.position);
     this.envMapper.refresh();
     for (const m of this.offerMarkers) {
       const mp = m.group.position;
@@ -959,20 +1219,24 @@ class Game {
     const player = this.player;
     const p = player.physics;
     const driving = this.state === 'drive';
+    const track = this.track;
     if (this.state === 'intro' && this.input.state.throttle > 0.1) this.startEngine();
-    const input = driving ? this.input.state : { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false };
+    // Track countdowns hold the car on the line.
+    const hold = !!(track && track.holdInput && track.holdInput());
+    const input = driving && !hold ? this.input.state : { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false };
     // Nitro: the tank decides whether the held button actually fires.
-    input.boost = this.nitro.update(dt, driving && this.input.state.boost, p.speed);
+    input.boost = this.nitro.update(dt, driving && !hold && this.input.state.boost, p.speed);
     // ---- physics ----
     const camFwd = { x: -Math.sin(this.rig.yaw), z: -Math.cos(this.rig.yaw) };
-    player.update(dt, input, {
-      collision: this.world.collision,
-      ground: this.world.ground,
-      dynamic: (ph) => this.traffic.collidePlayer(ph),
-    });
+    if (!this.cityWorld) {
+      this.cityWorld = { collision: this.world.collision, ground: this.world.ground, dynamic: (ph) => this.traffic.collidePlayer(ph) };
+    }
+    player.update(dt, input, track ? track.world : this.cityWorld);
     const ev = player.events;
-    this.traffic.update(dt, p, camFwd);
-    this.peds.update(dt, p);
+    if (!track) {
+      this.traffic.update(dt, p, camFwd);
+      this.peds.update(dt, p);
+    }
     // ---- feedback ----
     if (ev.impact > 1.5) {
       this.audio.impact(ev.impact);
@@ -983,6 +1247,25 @@ class Game {
       this.audio.curb(ev.curb);
       this.rig.addShake(0.12);
     }
+    // ---- jumps ----
+    if (ev.takeoff) this.audio.ui('whoosh');
+    if (ev.landing > 2) {
+      this.audio.impact(Math.min(8, ev.landing * 0.7));
+      this.rig.addShake(Math.min(0.8, ev.landing / 12));
+      this.haptic(Math.min(90, 15 + ev.landing * 6));
+    }
+    if (ev.airtime > 0.45 && driving) {
+      // Air time pays out and tops up the nitro, everywhere.
+      const cash = Math.round(ev.airtime * 70);
+      if (track) track.cash += cash;
+      else this.save.cash += cash;
+      this.nitro.reward(0.1);
+      this.hud.toast(`AIR ${ev.airtime.toFixed(1)} s  +$${cash}`, 'gold');
+    }
+    if (ev.rough > 0.3) this.rig.addShake(ev.rough * 0.02);
+    if (track) {
+      this.updateTrack(dt, ev, driving);
+    } else {
     for (const e of this.traffic.events) {
       if (e.type === 'honk') this.audio.honk(e.x - p.x, e.z - p.z, p.yaw, e.angry);
     }
@@ -1017,6 +1300,12 @@ class Game {
     if (driving && this.pendingMode) {
       this.modeTimer -= dt;
       if (this.modeTimer <= 0) this.runPendingMode();
+    }
+    if (this.missionPickups.items.length && this.missionPickups.update(dt, p.x, player.groundY, p.z)) {
+      this.nitro.reward(PICKUP.refill);
+      this.audio.ui('pickup');
+      this.hud.toast('NITRO +35%', 'info');
+      this.haptic(20);
     }
     if (driving) {
       this.updateJobs(dt, { impact: ev.impact, curb: ev.curb, ranRed });
@@ -1076,6 +1365,7 @@ class Game {
       this.save.stats.topSpeed = Math.max(this.save.stats.topSpeed, p.speed);
       this.save.stats.playTime += dt;
     }
+    } // end city branch
     // ---- effects, audio, camera ----
     const surface = SURF_NAMES[player.surfaceType];
     this.effects.carEffects(player, dt, surface);
@@ -1114,13 +1404,18 @@ class Game {
     }
     this.audio.updateWorld(dt, {
       speed: p.speed, skid: p.skid, surface, night: this.env.night,
-      beachDist: Math.max(0, SHORE_Z - 40 - p.z), district: this.lastDistrict,
+      beachDist: track ? 9999 : Math.max(0, SHORE_Z - 40 - p.z), district: track ? 'track' : this.lastDistrict,
     });
     this.rig.lookBack = this.input.down('KeyB');
     const pj = this.jobs.active;
-    this.rig.parkingAssist = !!(pj && pj.kind === 'parking' && pj.dist !== undefined && pj.dist < 30 && p.speed < 6);
+    this.rig.parkingAssist = !track && !!(pj && pj.kind === 'parking' && pj.dist !== undefined && pj.dist < 30 && p.speed < 6);
     if (!this.freezeCam) this.rig.update(dt, player);
     // ---- HUD ----
+    if (track) {
+      this.hud.setCash(this.save.cash + Math.round(track.cash));
+      this.hud.update({ p, dt, hour: this.hour, street: track.name || '', district: '', job: null, target: null, mapState: null });
+      return;
+    }
     this.streetTimer -= dt;
     if (this.streetTimer <= 0) {
       this.streetTimer = 0.3;
@@ -1292,7 +1587,9 @@ class Game {
     if (!this.player || this.wiped) return;
     const p = this.player.physics;
     this.save.hour = this.hour;
-    if (this.respawnTimer <= 0) this.save.pos = { x: p.x, z: p.z, yaw: p.yaw };
+    if (this.track) {
+      if (this.cityReturn) this.save.pos = { x: this.cityReturn.x, z: this.cityReturn.z, yaw: this.cityReturn.yaw };
+    } else if (this.respawnTimer <= 0) this.save.pos = { x: p.x, z: p.z, yaw: p.yaw };
     writeSave(this.save);
   }
 }

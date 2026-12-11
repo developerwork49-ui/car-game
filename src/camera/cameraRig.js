@@ -66,7 +66,9 @@ export class CameraRig {
       this.pullIn(carPos, want);
       if (snap) this.pos.copy(want);
       else {
-        const k = 1 - Math.exp(-dt * 9);
+        // Stiffer follow at very high speed so a 400 km/h car doesn't shrink
+        // into the distance (lag ≈ v / stiffness).
+        const k = 1 - Math.exp(-dt * (9 + Math.max(0, speed - 30) * 0.35));
         this.pos.lerp(want, k);
         // Never let the camera lag too far behind at high speed.
         this.pos.y = lerp(this.pos.y, want.y, 1 - Math.exp(-dt * 6));

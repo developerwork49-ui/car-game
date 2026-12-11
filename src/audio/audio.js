@@ -606,6 +606,30 @@ export class AudioSystem {
       case 'fail': [440, 370, 311].forEach((f, i) => this.tone(f, 0.3, 'sawtooth', 0.06, i * 0.14, 1500)); break;
       case 'postcard': [659, 880, 1108, 1318].forEach((f, i) => this.tone(f, 0.6, 'sine', 0.12, i * 0.12)); break;
       case 'door': this.impact(1.5); break;
+      case 'pickup': [880, 1320, 1760].forEach((f, i) => this.tone(f, 0.14, 'sine', 0.14, i * 0.05)); break;
+      case 'beep': this.tone(660, 0.18, 'square', 0.08, 0, 2500); break;
+      case 'go': this.tone(1320, 0.45, 'square', 0.09, 0, 3000); break;
+      case 'nearmiss': this.tone(1500, 0.08, 'triangle', 0.1); this.tone(2200, 0.12, 'triangle', 0.08, 0.05); break;
+      case 'combo': this.tone(990 + Math.random() * 200, 0.12, 'triangle', 0.1); break;
+      case 'whoosh': {
+        if (!this.ready) break;
+        const ctx = this.ctx;
+        const t = ctx.currentTime;
+        const w = this.noiseSource(this.white, false);
+        const f = ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.Q.value = 1.4;
+        f.frequency.setValueAtTime(600, t);
+        f.frequency.exponentialRampToValueAtTime(2200, t + 0.35);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.25, t + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+        w.connect(f).connect(g).connect(this.sfxBus);
+        w.start(t);
+        w.stop(t + 0.5);
+        break;
+      }
       default: break;
     }
   }
