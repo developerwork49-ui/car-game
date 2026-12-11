@@ -179,7 +179,16 @@ test('off-road track: closed loop, smooth road height, flat jump sites, sane med
     maxStep = Math.max(maxStep, Math.abs(m.roadY[j] - m.roadY[i]));
   }
   assert.ok(maxStep < 0.6, `road height step ${maxStep.toFixed(2)} m per 2 m`);
+  assert.equal(m.jumpS.length, 3);
   for (const js of m.jumpS) {
+    for (const g of [0, P.length, ...m.laps.cps]) assert.ok(!(js > g - 40 && js < g + 140), `jump at ${js.toFixed(0)} clear of gate ${g.toFixed(0)}`);
+  }
+  for (const js of m.jumpS) {
+    // Kickers sit on straights: little heading change over run-up and landing.
+    const a = P.at(js - 40);
+    const b = P.at(js + 50);
+    const turn = Math.abs(Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz));
+    assert.ok(turn < 0.35, `jump at ${js.toFixed(0)} m turns ${(turn * 57.3).toFixed(0)} deg`);
     const i = Math.round(js / P.step);
     assert.ok(Math.abs(m.roadY[P.idx(i + 5)] - m.roadY[P.idx(i - 4)]) < 0.05, 'flat run-up and landing');
   }

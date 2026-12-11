@@ -1,4 +1,4 @@
-# Performance (Solace Bay 1.2)
+# Performance (Solace Bay 1.3)
 
 ## How these numbers were measured: read this first
 
@@ -76,6 +76,25 @@ High, downtown (headless): draw calls **251 → 226**, triangles **912 k → 782
 from streaming and LOD alone, before the shader change.
 
 CPU per frame on High after 1.2 (Chromebook, excluding GPU rasterisation, 26 frames right after a teleport): the JavaScript total averaged 25 ms. That average includes one-time costs: the cold first minimap draw (0.24 s, now moved to the loading screen) and chunk uploads after the teleport. Per system: player physics 1.3 ms, traffic 1.2 ms (+1.6 ms instance upload), HUD **~1.9 ms** without the cold draw (was 19 ms), car effects 0.3 ms average / 4 ms peak (was 42 ms peak), LOD + culling + streaming < 0.3 ms, env-map 0.03 ms average.
+
+## Track modes (1.3)
+
+While a track mode runs, the city is hidden and its systems are paused, so
+the modes are far lighter than the city. Measured on High (headless, same
+method):
+
+| Mode | Draw calls | Triangles | Notes |
+|---|---|---|---|
+| Endless Highway (70 % traffic) | 186 | 116 k | ≤ 12 chunks (~1.9 km) of road exist at once; floating origin every 1.8 km |
+| Offroad Track | 114 | 91 k | terrain in 150 m tiles (frustum-culled), instanced rocks and pines |
+| Drift Cuts | 95 | 92 k | ~730 tyre stacks in one instanced draw call |
+| Speed Test | 104 | 13 k | |
+
+CPU, Chromebook, Node: a whole highway chunk costs ~3.9 ms median (7.4 ms
+max). It is built in five parts on five frames, so no frame pays for a whole
+chunk. The highway traffic step (34 cars) takes ~0.03–0.5 ms. Off-road
+ground queries (`heightAt`) take ~18 µs each, using a spatial grid over the path
+samples.
 
 ## Budgets and targets
 

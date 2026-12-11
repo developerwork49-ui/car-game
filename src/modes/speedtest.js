@@ -212,7 +212,8 @@ export class SpeedTestMode extends TrackMode {
     }
     if (this.phase === 'over' && (p.forwardSpeed < 4 || dist > RUNWAY.length + RUNWAY.arrester - 6) && !this.finished) {
       this.finished = true;
-      this.cash = Math.round(this.run.top * 4 + (this.run.splits[100] ? 150 : 0));
+      // ~$540 for a 400 km/h run (~45 s): in line with missions per minute.
+      this.cash = Math.round(this.run.top * 1.1 + (this.run.splits[100] ? 100 : 0));
     }
     if (this.pickups.update(dt, p.x, 0, p.z)) ctx.events.push({ type: 'nitro' });
   }

@@ -116,19 +116,30 @@ export class OffroadMode extends TrackMode {
       return out;
     };
     y = smooth(smooth(y, 14), 10);
-    // Jump sites on the straighter stretches; flat run-up and landing.
-    this.jumpS = [0.12, 0.47, 0.74].map((f) => f * P.length);
+    // Jump sites: the three straightest stretches (heading change over the
+    // run-up and landing), well apart, away from the finish and the whoops.
+    this.whoops = [[0.26, 0.32], [0.58, 0.63]].map(([a, b]) => [a * P.length, b * P.length]);
+    const yAt = (s) => y[P.idx(Math.round(s / P.step))];
+    // Kickers on the straightest stretches (clear of the whoops and the
+    // finish); checkpoints in a jump's run-up or landing move past it, so
+    // nobody flies into a banner.
+    const blocked = [...this.whoops.map(([a, b]) => [a - 60, b + 60]), [P.length - 140, P.length]];
+    this.jumpS = pickJumpSites(P, blocked, 3, (s) => Math.abs(yAt(s + 50) - yAt(s - 40)) / 90);
+    this.laps.cps = this.laps.cps.map((c) => {
+      const js = this.jumpS.find((j) => c > j - 140 && c < j + 40);
+      return js === undefined ? c : js + 45;
+    }).sort((a, b) => a - b);
     for (const js of this.jumpS) {
       const i0 = Math.round(js / P.step);
       const h = y[P.idx(i0)];
-      for (let k = -10; k <= 22; k++) {
+      for (let k = -22; k <= 34; k++) {
         const i = P.idx(i0 + k);
-        const edge = k < -6 ? (k + 10) / 4 : k > 18 ? (22 - k) / 4 : 1;
+        // Flat from 24 m before to 48 m after the ramp foot, blended over 20 m.
+        const edge = k < -12 ? (k + 22) / 10 : k > 24 ? (34 - k) / 10 : 1;
         y[i] = y[i] + (h - y[i]) * Math.max(0, Math.min(1, edge));
       }
     }
     this.roadY = y;
-    this.whoops = [[0.26, 0.32], [0.58, 0.63]].map(([a, b]) => [a * P.length, b * P.length]);
   }
 
   whoop(s) {
@@ -323,6 +334,27 @@ export class OffroadMode extends TrackMode {
       record: { key: 'offroad', time: this.raceTime },
     };
   }
+}
+
+/** Straightest stretches for kicker jumps (pure; unit-tested). */
+export function pickJumpSites(P, blocked = [], count = 3, slopeFn = () => 0) {
+  const turn = (s) => {
+    const a = P.at(s - 40);
+    const b = P.at(s + 50);
+    return Math.abs(Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz));
+  };
+  const cands = [];
+  for (let s = 160; s < P.length - 160; s += 10) {
+    if (blocked.some(([a, b]) => s > a && s < b)) continue; // whoops and gate zones
+    cands.push({ s, t: turn(s) + slopeFn(s) * 4 });
+  }
+  cands.sort((a, b) => a.t - b.t);
+  const picked = [];
+  for (const c of cands) {
+    if (picked.every((p) => Math.abs(p.s - c.s) > 300)) picked.push(c);
+    if (picked.length === count) break;
+  }
+  return picked.map((p) => p.s).sort((a, b) => a - b);
 }
 
 function lift(gate, mode, P, s) {

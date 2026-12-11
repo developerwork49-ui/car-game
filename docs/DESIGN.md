@@ -102,6 +102,30 @@ games" describes a general look (flat colour, readable shapes, uncluttered
 streets), not any specific game's art. Everything in Solace Bay remains
 original or CC0.
 
+## 3d. 1.3 (Phase 2): the track modes
+
+Each dashboard track mode is a separate little world (`src/modes/`). It
+replaces the city while it runs: the city's scene objects are hidden, and its
+traffic, LOD, culling and streaming are paused. The player car is handed the
+mode's ground (`heightAt`, `typeAt`, `jumps`, `roughness`, `suspension`) and
+collision, and goes back to its exact city spot afterwards. A mode supplies
+`build / start / update / panel / result`. The game adds the lobby, countdown
+hold, HUD panel, pause menu, results and records around it.
+
+| Mode | World | Scoring |
+|---|---|---|
+| Endless Highway | Centre line from smooth curvature/elevation functions of distance, integrated forward forever; 160 m scenery chunks streamed ahead (one part per frame) and disposed behind; floating origin every 1.8 km | Distance × speed factor + near misses > 90 km/h (combo ≤ ×4); 3 heavy crashes end the run |
+| Offroad Track | Catmull-Rom loop over value-noise hills; road height = terrain smoothed along the path, flattened for 3 kicker jumps, plus whoops | 2 laps, 7 ordered checkpoints, medals; off-course resets to the last checkpoint |
+| Drift Cuts | Wide circuit with tyre-wall barriers (collision circles) and kerbs | `DriftScorer`: points ∝ speed × slip angle, multiplier +1 per 2.5 s of continuous sliding (≤ ×8), 1.5 s to link drifts, wall hits lose the drift |
+| Speed Test | 3 km runway, arrester bed, tyre wall | Top speed before the runway ends; 0–100/200/300 splits |
+
+**Jumps** are real: on ground with ramps, the car carries the vertical speed
+the slope gives it (measured behind the car, so curb steps never count). When
+the ground falls away faster than a ballistic arc, the car flies with no tyre
+grip until it lands. **Mission routes** (sprints, deliveries) get stunt ramps
+on long straights in the right-hand lane, and nitro canisters along the GPS
+route. Traffic rolls over the ramps.
+
 ## 4. Systems overview
 
 - **World generation** (`world/layout.js`, `cityPlan.js`): a road graph with avenues and streets is subdivided into blocks. Blocks are split into lots by recursive BSP. Each district has its own building grammar: downtown podium-and-tower setbacks, midtown brick and office mid-rises, pitched-roof houses, warehouses and container yards, pastel hotels. The output is pure data, shared by the renderer, physics, AI, map and tests.
@@ -165,13 +189,9 @@ Quality presets (Low / Medium / High) are picked from `deviceMemory` and core co
 
 ## 8. Roadmap (next steps, in priority order)
 
-0. **Phase 2 of 1.2: the four new track modes** behind the dashboard cards.
-   *Highway* (a long multi-lane motorway out of the bay with dense traffic,
-   near-miss chains and the Apex at 400 km/h), *Offroad Track* (a dirt trail in
-   the hills, jumps and climbs, made for the Raider), *Drift Cuts* (a
-   harbour-front circuit with drift scoring and multipliers) and *Speed Test*
-   (a measured strip with 0–100/0–200 and top-speed timing). Each is a
-   hand-placed spline road like Ridge Drive.
+0. **Done in 1.3:** the four track modes (§3d). Next for them: online
+   leaderboards, more off-road and drift layouts, and highway weather/night
+   variants with oncoming carriageways.
 1. **Playtest on real devices.** Tune steering sensitivity (±450° wheel), camera lag and audio mix by feel; verify thermal behaviour and the 30 fps floor on a mid-range phone.
 2. **Assets that would justify a larger download:** CC-BY or commissioned car models with modelled interiors; higher-poly hero buildings for landmarks; 8k HDRI skies on High; 2k building texture arrays on High.
 3. **More hand-placed roads:** Ridge Drive (a spline road with elevation, terrain carved to fit, guard rails and slope physics) is the template. Next could be a coastal cliff road east, a tunnel and a freeway loop with traffic on spline lanes.
