@@ -127,10 +127,17 @@ float boxMask(vec2 f, vec2 lo, vec2 hi) { return step(lo.x, f.x) * step(f.x, hi.
   return mat;
 }
 
-export function buildBuildings(plan, quality) {
+/**
+ * Facade-shaded box buildings merged per chunk.
+ * opts.boxes / opts.roofs: subsets of the plan (default: everything)
+ * opts.chunk: chunk size; opts.lod: meshes are LOD-managed (no distance cull tag)
+ * Returns a Group; group.userData.chunks maps chunk key → mesh.
+ */
+export function buildBuildings(plan, quality, opts = {}) {
+  const CH = opts.chunk || CHUNK;
   const chunks = new Map();
   const getChunk = (x, z) => {
-    const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
+    const key = `${Math.floor(x / CH)},${Math.floor(z / CH)}`;
     let c = chunks.get(key);
     if (!c) {
       c = new GeoBuilder({ extra: { name: 'aFacade', size: 4 } });
@@ -139,7 +146,7 @@ export function buildBuildings(plan, quality) {
     return c;
   };
   const roofExtra = [STYLE.solid, 0, 100, 100];
-  for (const b of plan.boxes) {
+  for (const b of opts.boxes || plan.boxes) {
     const g = getChunk(b.x, b.z);
     const extra = [b.style, b.seed, b.floorH, b.bay];
     const roofCol = [b.color[0] * 0.55, b.color[1] * 0.55, b.color[2] * 0.56];
@@ -150,7 +157,7 @@ export function buildBuildings(plan, quality) {
     });
   }
   // Pitched roofs.
-  for (const r of plan.roofs) {
+  for (const r of opts.roofs || plan.roofs) {
     const g = getChunk(r.x, r.z);
     const c = r.color;
     const e = roofExtra;
@@ -181,13 +188,18 @@ export function buildBuildings(plan, quality) {
   }
   const mat = createFacadeMaterial();
   const group = new THREE.Group();
-  for (const g of chunks.values()) {
+  group.userData.chunks = new Map();
+  for (const [key, g] of chunks) {
     const mesh = new THREE.Mesh(g.build(), mat);
-    mesh.castShadow = quality.shadows;
+    mesh.castShadow = quality.shadows && !opts.lod;
     mesh.receiveShadow = quality.shadows;
     mesh.matrixAutoUpdate = false;
-    mesh.userData.cull = 1.35;
+    if (!opts.lod) {
+      mesh.userData.cull = 1.35;
+      mesh.userData.cullDist = (quality && quality.viewDistance) ? quality.viewDistance * 1.05 : 0;
+    }
     group.add(mesh);
+    group.userData.chunks.set(key, mesh);
   }
   return group;
 }

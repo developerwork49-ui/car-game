@@ -5,6 +5,7 @@ import { XS, ZS, SHORE_Z, WEST_SHORE_X, COAST_Z } from './layout.js';
 import { BOUNDS } from './cityPlan.js';
 import { beachHeight, BEACH } from './ground.js';
 import { conformToRoad, ridgeRoad } from './hillroad.js';
+import { worldUV } from './surfaces.js';
 
 // Shared uniforms consumed by many materials (buildings, lamps, water...).
 export const shared = {
@@ -417,7 +418,8 @@ export class Environment {
     scene.add(this.sun);
     scene.add(this.sun.target);
 
-    scene.fog = new THREE.Fog(0xffffff, 100, quality.drawDistance);
+    // Exponential-squared haze: ~13 % at 300 m, 95 % at the view distance.
+    scene.fog = new THREE.FogExp2(0xffffff, 1.732 / (quality.viewDistance || 1200));
 
     // Ocean.
     const water = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000, 1, 1), createWaterMaterial());
@@ -430,8 +432,10 @@ export class Environment {
     const groundMat = new THREE.MeshLambertMaterial({ color: 0x5f7d3c });
     const landW = BOUNDS.east + 600 - WEST_SHORE_X;
     const landD = SHORE_Z - (BOUNDS.north - 600);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(landW, landD), groundMat);
-    ground.rotation.x = -Math.PI / 2;
+    const groundGeo = new THREE.PlaneGeometry(landW, landD).rotateX(-Math.PI / 2);
+    const ground = new THREE.Mesh(worldUV(groundGeo), groundMat);
+    ground.userData.uvMetres = 1;
+    this.groundMesh = ground;
     ground.position.set(WEST_SHORE_X + landW / 2, -0.03, BOUNDS.north - 600 + landD / 2 - 40);
     ground.receiveShadow = true;
     scene.add(ground);
@@ -446,7 +450,10 @@ export class Environment {
       sp.setY(i, beachHeight(sp.getZ(i) + BEACH.z0 + BEACH.depth / 2));
     }
     sandGeo.computeVertexNormals();
+    worldUV(sandGeo);
     const sand = new THREE.Mesh(sandGeo, new THREE.MeshLambertMaterial({ color: 0xe2cfa0 }));
+    sand.userData.uvMetres = 1;
+    this.sandMesh = sand;
     sand.position.set((beachX0 + beachX1) / 2, 0, BEACH.z0 + BEACH.depth / 2);
     sand.receiveShadow = true;
     scene.add(sand);
@@ -455,11 +462,13 @@ export class Environment {
     const quayMat = new THREE.MeshLambertMaterial({ color: 0x8c8a84 });
     const quayX0 = WEST_SHORE_X;
     const quayX1 = XS[3] - 20;
-    const apron = new THREE.Mesh(new THREE.BoxGeometry(quayX1 - quayX0, 3, SHORE_Z - COAST_Z), quayMat);
+    const apron = new THREE.Mesh(worldUV(new THREE.BoxGeometry(quayX1 - quayX0, 3, SHORE_Z - COAST_Z)), quayMat);
     apron.position.set((quayX0 + quayX1) / 2, -1.48, (SHORE_Z + COAST_Z) / 2);
     apron.receiveShadow = true;
     scene.add(apron);
-    const westQuay = new THREE.Mesh(new THREE.BoxGeometry(40, 3, SHORE_Z - BOUNDS.north + 60), quayMat);
+    const westQuay = new THREE.Mesh(worldUV(new THREE.BoxGeometry(40, 3, SHORE_Z - BOUNDS.north + 60)), quayMat);
+    apron.userData.uvMetres = westQuay.userData.uvMetres = 1;
+    this.quayMeshes = [apron, westQuay];
     westQuay.position.set(WEST_SHORE_X + 20 - 0.01, -1.49, (SHORE_Z + BOUNDS.north) / 2);
     westQuay.receiveShadow = true;
     scene.add(westQuay);
@@ -469,6 +478,12 @@ export class Environment {
     scene.add(this.headland);
 
     void ZS;
+  }
+
+  /** Replace the procedural sky with the HDRI panorama blend. */
+  useHdri(hdri) {
+    this.hdri = hdri;
+    this.sky.material = hdri.material;
   }
 
   setHour(h) {
@@ -507,12 +522,23 @@ export class Environment {
     this.skyUniforms.uZenith.value.copy(p.zenith);
     this.skyUniforms.uHorizonC.value.copy(p.horizon);
 
+    // HDRI sky: fog, horizon and sky light come from the actual panorama blend.
+    if (this.hdri && this.hdri.update(this.hour, this.sunDir, p.sun, night, rain, elapsed)) {
+      const hz = this.hdri.horizon;
+      p.horizon.copy(hz);
+      p.fog.copy(hz).multiplyScalar(0.92);
+      p.zenith.copy(this.hdri.zenith);
+      p.hemiSky.copy(this.hdri.zenith).lerp(hz, 0.5).multiplyScalar(1.6);
+      shared.uSkyColor.value.copy(p.zenith);
+      shared.uHorizon.value.copy(p.horizon);
+      shared.uFogColor.value.copy(p.fog);
+      this.hdri.uniforms.uFogCol.value.copy(p.fog);
+    }
     this.scene.fog.color.copy(p.fog);
-    const far = this.quality.drawDistance * (1 - rain * 0.45);
-    this.scene.fog.far = far;
-    this.scene.fog.near = far * 0.3;
-    shared.uFogNear.value = this.scene.fog.near;
-    shared.uFogFar.value = far * 1.6;
+    const view = (this.quality.viewDistance || 1200) * (1 - rain * 0.5);
+    this.scene.fog.density = 1.732 / view;
+    shared.uFogNear.value = view * 0.12;
+    shared.uFogFar.value = view * 1.1;
 
     this.hemi.color.copy(p.hemiSky);
     this.hemi.groundColor.copy(p.hemiGround);

@@ -236,6 +236,7 @@ export function buildRoads(layout, quality, plan) {
     new THREE.Mesh(pave.build(), pMat),
     new THREE.Mesh(lawn.build(), lMat),
   ];
+  group.userData.meshes = { asphalt: meshes[0], marks: meshes[1], pave: meshes[2], lawn: meshes[3] };
   for (const m of meshes) {
     m.receiveShadow = quality.shadows;
     m.matrixAutoUpdate = false;

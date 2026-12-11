@@ -20,6 +20,7 @@ export const DEFAULT_SAVE = {
     timeFlow: true,
     camera: 'chase',
     showFps: false,
+    bloom: null, // null = graphics preset default
     weather: true,
     vibration: true,
   },

@@ -35,6 +35,8 @@ import { TouchControls } from './ui/touch.js';
 import { Menus } from './ui/menus.js';
 import { assets } from './assets/assets.js';
 import { loadVehicleLibrary } from './vehicle/vehicleLibrary.js';
+import { HdriSky } from './world/skyHdri.js';
+import { Post } from './core/post.js';
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
@@ -55,6 +57,9 @@ class Game {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2400);
     this.perf = new Perf(this.renderer, this.quality);
+    const bloom = this.save.settings.bloom ?? this.quality.bloom;
+    this.post = new Post(this.renderer, this.scene, this.camera, { bloom, msaa: this.quality.msaa || 0 });
+    this.perf.onScale = () => this.post.resize();
     this.input = new Input();
     this.rig = new CameraRig(this.camera);
     this.titleShots = new TitleShots(this.camera);
@@ -84,6 +89,7 @@ class Game {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    if (this.post) this.post.resize();
     if (this.effects) this.effects.setViewport(h * this.perf.scale);
   }
 
@@ -97,11 +103,20 @@ class Game {
         await loadVehicleLibrary(assets, CARS, TRAFFIC_TYPES);
       }],
       ...this.world.steps(),
-      ['Waking the city', () => {
+      ['Waking the city', async () => {
         this.env = this.world.env;
         this.env.setHour(this.hour);
+        this.hdriSky = new HdriSky(assets);
+        if (this.hdriSky.available) {
+          await this.hdriSky.prepare(this.hour);
+          this.env.useHdri(this.hdriSky);
+        }
         this.env.update(0, 0, new THREE.Vector3(SPAWN.x, 0, SPAWN.z));
         this.envMapper = new EnvMapper(this.renderer);
+        if (this.hdriSky.available) {
+          this.envMapper.useHdri(this.hdriSky, this.scene);
+          this.envMapper.refresh(true);
+        }
         this.traffic = new Traffic(this.scene, this.world.layout, this.world.collision, this.quality);
         this.traffic.setEnvMap(this.envMapper.envMap);
         this.envMapper.materials.add(this.traffic.material);
@@ -608,6 +623,7 @@ class Game {
     if (k === 'music' || k === 'sfx') this.audio.setVolumes(s.sfx, s.music);
     if (k === 'units') this.hud.setUnits(v);
     if (k === 'weather') this.weather.setEnabled(v);
+    if (k === 'bloom') this.post.setBloom(v ?? this.quality.bloom);
     this.persist();
   }
 
@@ -842,7 +858,9 @@ class Game {
     }
     this.env.update(dt, this.clock, this.state === 'title' && !this.freezeCam ? this.titleFocus : this.player.position);
     if (this.weather.flash > 0) this.renderer.toneMappingExposure += this.weather.flash * 1.4;
+    const lodForce = this.culler.timer <= 0; // teleports reset the culler timer
     this.culler.update(dt, this.camera.position);
+    if (this.world.lod) this.world.lod.update(dt, this.camera.position, lodForce);
     this.envMapper.refresh();
     for (const m of this.offerMarkers) {
       const mp = m.group.position;
@@ -850,7 +868,7 @@ class Game {
     }
     const tm = this.targetMarker.group.position;
     this.targetMarker.update(this.clock, Math.hypot(this.camera.position.x - tm.x, this.camera.position.z - tm.z));
-    this.renderer.render(this.scene, this.camera);
+    this.post.render(dt);
     if (this.fpsEl) this.fpsEl.textContent = this.save.settings.showFps ? `${this.perf.fps} fps • ${this.perf.scale.toFixed(2)}x • ${this.renderer.info.render.calls} calls` : '';
     this.input.endFrame();
   }

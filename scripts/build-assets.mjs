@@ -73,6 +73,31 @@ function bounds(doc) {
   return { min: min.map((v) => +v.toFixed(3)), max: max.map((v) => +v.toFixed(3)) };
 }
 
+/** Which side a building's doors are on ('+x','-x','+z','-z'), default '-z'. */
+function frontSide(doc) {
+  const acc = { door: [0, 0, 0], all: [0, 0, 0] };
+  doc.getRoot().getDefaultScene().traverse((node) => {
+    const mesh = node.getMesh();
+    if (!mesh) return;
+    const m = node.getWorldMatrix();
+    for (const p of mesh.listPrimitives()) {
+      const name = (p.getMaterial()?.getName() || '').toLowerCase();
+      const pos = p.getAttribute('POSITION');
+      const v = [0, 0, 0];
+      for (let i = 0; i < pos.getCount(); i++) {
+        pos.getElement(i, v);
+        const x = m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12];
+        const z = m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14];
+        for (const k of ['all', ...(/door|brown/.test(name) ? ['door'] : [])]) { acc[k][0] += x; acc[k][1] += z; acc[k][2]++; }
+      }
+    }
+  });
+  if (!acc.door[2]) return '-z';
+  const dx = acc.door[0] / acc.door[2] - acc.all[0] / acc.all[2];
+  const dz = acc.door[1] / acc.door[2] - acc.all[1] / acc.all[2];
+  return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? '+x' : '-x') : (dz > 0 ? '+z' : '-z');
+}
+
 async function buildModel(a, group, lods) {
   const src = join(RAW, `models/${a.id}.glb`);
   const entry = { id: a.id, group, title: a.title, creator: a.creator, licence: a.licence, page: a.page, kind: a.kind || group, files: [] };
@@ -82,7 +107,7 @@ async function buildModel(a, group, lods) {
     const prev = prevCatalog.models && prevCatalog.models[a.id];
     if (fresh(out, src) && prev && prev.files[li]) {
       entry.files.push(prev.files[li]);
-      if (li === 0) { entry.bounds = prev.bounds; entry.nodes = prev.nodes; entry.materials = prev.materials; }
+      if (li === 0) { entry.bounds = prev.bounds; entry.nodes = prev.nodes; entry.materials = prev.materials; entry.front = prev.front; }
       continue;
     }
     const doc = await io.read(src);
@@ -90,6 +115,7 @@ async function buildModel(a, group, lods) {
       entry.bounds = bounds(doc);
       entry.nodes = doc.getRoot().listNodes().filter((n) => n.getMesh()).map((n) => n.getName());
       entry.materials = doc.getRoot().listMaterials().map((m) => m.getName());
+      if (group === 'building') entry.front = frontSide(doc);
     }
     const steps = [dedup(), weld(), prune()];
     if (levels[li] < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio: levels[li], error: 0.02 * li, lockBorder: false }), prune());
@@ -125,6 +151,26 @@ function buildSurface(s) {
     }
   }
   catalog.surfaces[s.id] = entry;
+}
+
+// Building walls/roofs as 2D texture arrays (one layer per surface) so all
+// buildings of a chunk share one material and one draw call.
+export const WALL_LAYERS = ['plaster_beige', 'plaster_white', 'plaster_grey', 'brick', 'facade_tiles', 'concrete_wall', 'corrugated', 'roof_tiles', 'roof_grey', 'concrete'];
+function buildWallArrays() {
+  const entry = { layers: WALL_LAYERS, sizes: WALL_LAYERS.map((id) => SURFACES.find((s) => s.id === id).size), maps: {} };
+  for (const [map, key] of [['Diffuse', 'color'], ['nor_gl', 'normal'], ['arm', 'arm']]) {
+    const srcs = WALL_LAYERS.map((id) => join(RAW, `tex/${id}_${map}.jpg`));
+    const out = join(OUT, `tex/walls_${key}_1k.ktx2`);
+    const args = key === 'normal'
+      ? ['--encode', 'uastc', '--uastc_quality', '1', '--uastc_rdo_l', '1.0', '--zcmp', '12', '--assign_oetf', 'linear']
+      : ['--encode', 'etc1s', '--clevel', '1', '--qlevel', '160', '--assign_oetf', key === 'color' ? 'srgb' : 'linear'];
+    if (!srcs.every((src) => fresh(out, src))) {
+      ensureDir(out);
+      execFileSync('toktx', ['--t2', ...args, '--genmipmap', '--resize', '1024x1024', '--layers', String(srcs.length), out, ...srcs], { stdio: ['ignore', 'ignore', 'inherit'] });
+    }
+    entry.maps[key] = { path: `tex/walls_${key}_1k.ktx2`, bytes: size(out) };
+  }
+  catalog.wallArray = entry;
 }
 
 // ---------------------------------------------------------------- HDR skies
@@ -306,6 +352,7 @@ if (want('skies')) {
 if (want('surfaces')) {
   for (const s of SURFACES) { buildSurface(s); log('surface', s.id); }
 } else catalog.surfaces = prevCatalog.surfaces || {};
+if (want('walls')) { buildWallArrays(); log('wall arrays'); } else catalog.wallArray = prevCatalog.wallArray;
 
 let total = 0;
 const tally = (o) => { for (const v of Object.values(o)) { if (v && typeof v === 'object') { if (typeof v.bytes === 'number' && v.path) total += v.bytes; tally(v); } } };

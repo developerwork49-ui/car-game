@@ -19,7 +19,7 @@ export class DistanceCuller {
         sphere.copy(o.geometry.boundingSphere);
       }
       sphere.applyMatrix4(o.matrixWorld);
-      this.items.push({ o, x: sphere.center.x, z: sphere.center.z, r: sphere.radius, k: o.userData.cull });
+      this.items.push({ o, x: sphere.center.x, z: sphere.center.z, r: sphere.radius, k: o.userData.cull, abs: o.userData.cullDist || 0 });
     });
   }
 
@@ -30,7 +30,7 @@ export class DistanceCuller {
     const D = this.drawDistance;
     for (const it of this.items) {
       const d = Math.hypot(cam.x - it.x, cam.z - it.z) - it.r;
-      it.o.visible = d < D * it.k;
+      it.o.visible = d < (it.abs || D * it.k);
     }
   }
 }

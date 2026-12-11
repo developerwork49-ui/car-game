@@ -60,7 +60,43 @@ export class EnvMapper {
     this.texture.needsUpdate = true;
   }
 
+  /** Switch to image-based lighting from the HDRI sky blend. */
+  useHdri(sky, scene) {
+    this.hdri = sky;
+    this.scene = scene;
+    this.hdriFloat = new Float32Array(256 * 128 * 4);
+    this.hdriHalf = new Uint16Array(256 * 128 * 4);
+    this.hdriTex = new THREE.DataTexture(this.hdriHalf, 256, 128, THREE.RGBAFormat, THREE.HalfFloatType);
+    this.hdriTex.mapping = THREE.EquirectangularReflectionMapping;
+    this.hdriTex.colorSpace = THREE.LinearSRGBColorSpace;
+    this.hdriTex.magFilter = this.hdriTex.minFilter = THREE.LinearFilter;
+    this.hdriVersion = -1;
+    this.ground = new THREE.Color();
+  }
+
+  refreshHdri(force) {
+    const sky = this.hdri;
+    if (!force && sky.version === this.hdriVersion) return false;
+    // Ground bounce: warm grey street lit by the sky horizon, darker at night.
+    this.ground.copy(sky.horizon).multiplyScalar(0.45).lerp(tmpGround.setRGB(0.16, 0.15, 0.14), 0.4);
+    if (!sky.fillRadiance(this.hdriFloat, this.ground)) return false;
+    this.hdriVersion = sky.version;
+    const f = this.hdriFloat;
+    const h = this.hdriHalf;
+    for (let i = 0; i < f.length; i++) h[i] = THREE.DataUtils.toHalfFloat(Math.min(f[i], 60000));
+    this.hdriTex.needsUpdate = true;
+    const rt = this.pmrem.fromEquirectangular(this.hdriTex);
+    const old = this.target;
+    this.target = rt;
+    this.envMap = rt.texture;
+    for (const m of this.materials) m.envMap = this.envMap;
+    if (this.scene) this.scene.environment = this.envMap;
+    if (old) old.dispose();
+    return true;
+  }
+
   refresh(force = false) {
+    if (this.hdri && this.hdri.state.a) return this.refreshHdri(force);
     const c = shared.uHorizon.value;
     const d = Math.abs(c.r - this.last.r) + Math.abs(c.g - this.last.g) + Math.abs(c.b - this.last.b);
     if (!force && d < 0.03) return false;
@@ -84,3 +120,4 @@ export class EnvMapper {
     for (const m of Object.values(materials)) this.materials.delete(m);
   }
 }
+const tmpGround = new THREE.Color();

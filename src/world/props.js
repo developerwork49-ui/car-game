@@ -218,7 +218,8 @@ export function buildProps(plan, quality) {
   const shadow = quality.shadows;
 
   // Street lamps.
-  group.add(instanced(lampGeometry(), lit, props.lamps, (it, p, e, s) => {
+  const propGroups = {};
+  group.add(propGroups.lamps = instanced(lampGeometry(), lit, props.lamps, (it, p, e, s) => {
     p.set(it.x, CURB_H, it.z);
     e.set(0, Math.atan2(-it.dir.x, -it.dir.z), 0);
     s.set(1, 1, 1);
@@ -243,9 +244,11 @@ export function buildProps(plan, quality) {
   // Trees (two species) with per-instance colour variation.
   const rng = new RNG(42);
   const treeMat = swayMaterial({}, 0.0035);
+  propGroups.trees = new THREE.Group();
+  group.add(propGroups.trees);
   for (const kind of [0, 1]) {
     const list = props.trees.filter((t) => t.kind === kind);
-    group.add(instanced(treeGeometry(kind), treeMat, list, (it, p, e, s, col) => {
+    propGroups.trees.add(instanced(treeGeometry(kind), treeMat, list, (it, p, e, s, col) => {
       p.set(it.x, CURB_H, it.z);
       e.set(0, rng.float(0, Math.PI * 2), 0);
       s.setScalar(it.s);
@@ -255,7 +258,7 @@ export function buildProps(plan, quality) {
     }, { castShadow: shadow }));
   }
   const palmMat = swayMaterial({ side: THREE.DoubleSide }, 0.0026);
-  group.add(instanced(palmGeometry(), palmMat, props.palms, (it, p, e, s, col) => {
+  group.add(propGroups.palms = instanced(palmGeometry(), palmMat, props.palms, (it, p, e, s, col) => {
     p.set(it.x, CURB_H, it.z);
     e.set(0, rng.float(0, Math.PI * 2), 0);
     s.setScalar(it.s);
@@ -361,5 +364,6 @@ export function buildProps(plan, quality) {
   eb.position.set(east, 0.45, (SHORE_Z + north) / 2);
   group.add(nb, eb);
 
+  group.userData.propGroups = propGroups;
   return group;
 }

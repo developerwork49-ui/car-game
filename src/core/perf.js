@@ -25,6 +25,7 @@ export class Perf {
 
   apply() {
     this.renderer.setPixelRatio(this.scale);
+    if (this.onScale) this.onScale(this.scale);
   }
 
   tick(dt) {
@@ -37,10 +38,12 @@ export class Perf {
       this.acc = 0;
       if (!this.enabled) return;
       // Hysteresis: need sustained slowness/headroom before changing.
-      if (this.avgMs > 21) {
+      // Frame budget follows the preset's target (30 fps floor on Low/Medium).
+      const budget = 1000 / (this.quality.targetFps || 60);
+      if (this.avgMs > budget * 1.25) {
         this.slow++;
         this.fast = 0;
-      } else if (this.avgMs < 15.5) {
+      } else if (this.avgMs < budget * 0.9) {
         this.fast++;
         this.slow = 0;
       } else {

@@ -371,6 +371,7 @@ export class Menus {
         <div class="kicker">Settings</div>
         <h2>Make it yours</h2>
         <div class="set-row"><span>Graphics <small class="kicker">(now: ${QUALITY[g.qualityName].label})</small></span>${seg('quality', [['null', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div>
+        <div class="set-row"><span>Bloom &amp; glow</span>${seg('bloom', [['null', 'Auto'], ['true', 'On'], ['false', 'Off']])}</div>
         <div class="set-row"><span>Steering</span>${seg('steering', [['wheel', 'Wheel'], ['buttons', 'Buttons'], ['tilt', 'Tilt']])}</div>
         <div class="set-row"><span>Steering sensitivity</span><input type="range" min="0.5" max="1.5" step="0.05" value="${s.sensitivity}" data-r="sensitivity"></div>
         <div class="set-row"><span>Music</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-r="music"></div>
@@ -383,7 +384,7 @@ export class Menus {
         <div class="set-row"><span>Show FPS</span>${seg('showFps', [['true', 'On'], ['false', 'Off']])}</div>
         <div class="set-row"><span>Progress</span><button class="btn small" data-a="wipe">Reset all progress</button></div>
         <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px">
-          <span class="kicker">Solace Bay v${__VERSION__} \u2022 every building, car and sound generated in code</span>
+          <span class="kicker">Solace Bay v${__VERSION__} \u2022 CC0 art: Quaternius, Kenney, Poly Haven \u2022 sound made in code</span>
           <button class="btn primary" data-a="back">Done</button>
         </div>
       </div>`);
