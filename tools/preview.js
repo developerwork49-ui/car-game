@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { assets } from '../src/assets/assets.js';
 import { prepareVehicle, vehicleMaterials, buildVehicleRig } from '../src/vehicle/carAsset.js';
+import { variantsOf } from '../src/world/vegetation.js';
 
 const params = new URLSearchParams(location.search);
 const group = params.get('group') || 'vehicle';
@@ -22,6 +23,29 @@ const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 50
 await assets.init(renderer);
 const env = new THREE.PMREMGenerator(renderer).fromScene(new (await import('three/examples/jsm/environments/RoomEnvironment.js')).RoomEnvironment(), 0.04).texture;
 scene.environment = env;
+if (group === 'variants') {
+  let x = 0;
+  const info = [];
+  for (const id of ['palms', 'maples', 'pines', 'street_light']) {
+    for (const lod of [0, 1]) {
+      const src = await assets.model(id, lod);
+      if (!src) continue;
+      for (const v of variantsOf(src)) {
+        const g = new THREE.Group();
+        for (const p of v.parts) g.add(new THREE.Mesh(p.geometry, p.material));
+        g.position.x = x;
+        x += Math.max(4, v.radius * 2.4);
+        scene.add(g);
+        info.push(`${id}/${lod}:${v.name} h=${v.height.toFixed(2)} r=${v.radius.toFixed(2)} parts=${v.parts.length}`);
+      }
+    }
+  }
+  camera.position.set(x / 2, x * 0.18, x * 0.55);
+  camera.lookAt(x / 2, 2, 0);
+  renderer.render(scene, camera);
+  window.__done = { count: info.length, info, failures: assets.failures };
+  throw new Error('done');
+}
 const list = assets.list('models').filter((m) => m.group === group);
 const cols = Math.ceil(Math.sqrt(list.length * 1.6));
 const cell = group === 'vehicle' ? 6.5 : group === 'building' ? 30 : 8;

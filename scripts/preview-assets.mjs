@@ -27,6 +27,6 @@ await page.route(ORIGIN + '/**', (route) => {
 });
 await page.goto(`${ORIGIN}/preview.html?group=${group}`);
 await page.waitForFunction(() => window.__done, null, { timeout: 180000 });
-console.log(JSON.stringify(await page.evaluate(() => ({ done: window.__done, prep: window.__prep })), null, 0));
+console.log(JSON.stringify(await page.evaluate(() => ({ done: window.__done, prep: window.__prep })), null, 1));
 await page.screenshot({ path: join(out, `${group}.png`) });
 await browser.close();

@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,25 +22,18 @@ jobs:
           java-version: 17
       - run: npm ci
 
-      # Art assets are not in git: they are downloaded from their CC0 sources
-      # (pinned by SHA-256 in assets/lock.json) and converted on the runner.
-      - name: Install KTX-Software (toktx)
-        run: |
-          gh release download v4.4.2 --repo KhronosGroup/KTX-Software -p 'KTX-Software-4.4.2-Linux-x86_64.deb' -D /tmp
-          sudo dpkg -i /tmp/KTX-Software-4.4.2-Linux-x86_64.deb
-          toktx --version
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - name: Cache downloaded + converted assets
+      # Art assets are not in git. Their CC0 sources are pinned in
+      # assets/lock.json (npm run assets rebuilds them locally), but some
+      # source CDNs refuse datacenter IPs, so CI restores the processed
+      # assets from a GitHub Release archive pinned by SHA-256 in
+      # assets/mirror.json.
+      - name: Cache processed assets
         uses: actions/cache@v4
         with:
-          path: |
-            assets/raw
-            assets/build
-          key: assets-${{ hashFiles('assets/lock.json', 'scripts/assets/manifest.mjs', 'scripts/build-assets.mjs') }}
-          restore-keys: assets-
-      - name: Fetch and build assets
-        run: npm run assets
+          path: assets/build
+          key: assets-build-${{ hashFiles('assets/mirror.json') }}
+      - name: Restore assets from release mirror
+        run: test -f assets/build/catalog.json || node scripts/assets-mirror.mjs restore
 
       - run: npm test
       - name: Build APK (Gradle-free pipeline, uses the runner's Android SDK)

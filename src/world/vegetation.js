@@ -34,7 +34,7 @@ export function variantsOf(scene) {
     const off = new THREE.Matrix4().makeTranslation(-c.x, -box.min.y, -c.z);
     const parts = new Map();
     cl.list.forEach((o) => {
-      const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(off, o.matrixWorld));
+      const g = toFloat(o.geometry).applyMatrix4(new THREE.Matrix4().multiplyMatrices(off, o.matrixWorld));
       const key = o.material.uuid;
       if (!parts.has(key)) parts.set(key, { material: o.material, geos: [] });
       parts.get(key).geos.push(g);
@@ -42,6 +42,24 @@ export function variantsOf(scene) {
     const list = [...parts.values()].map((p) => ({ material: p.material, geometry: merge(p.geos) }));
     return { name: cl.list[0].name, height: box.max.y - box.min.y, radius: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2, parts: list };
   });
+}
+
+/**
+ * Copy a (possibly meshopt-quantized) geometry into plain Float32 attributes.
+ * Quantized attributes are normalized int16 with the scale in the node
+ * matrix; transforming them in place would clamp positions to ±1.
+ */
+export function toFloat(geo) {
+  const out = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(geo.attributes)) {
+    const data = new Float32Array(a.count * a.itemSize);
+    // getX/Y/Z/W work for plain and interleaved attributes and denormalize.
+    const get = [a.getX, a.getY, a.getZ, a.getW];
+    for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) data[i * a.itemSize + c] = get[c].call(a, i);
+    out.setAttribute(k, new THREE.BufferAttribute(data, a.itemSize));
+  }
+  if (geo.index) out.setIndex(geo.index.clone());
+  return out;
 }
 
 function merge(geos) {
@@ -55,7 +73,8 @@ function merge(geos) {
     const total = arrs.reduce((s, a) => s + a.count, 0);
     const data = new Float32Array(total * size);
     let o = 0;
-    for (const a of arrs) for (let i = 0; i < a.count; i++) for (let c = 0; c < size; c++) data[o++] = a.getComponent(i, c);
+    const get = ['getX', 'getY', 'getZ', 'getW'];
+    for (const a of arrs) for (let i = 0; i < a.count; i++) for (let c = 0; c < size; c++) data[o++] = a[get[c]](i);
     out.setAttribute(k, new THREE.BufferAttribute(data, size));
   }
   return out;

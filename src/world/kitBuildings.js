@@ -16,7 +16,7 @@ import { shared } from './environment.js';
 
 export const CHUNK = 160;
 // Class of each triangle, from the kit's material names.
-export const CLS = { wall: 0, trim: 1, glass: 2, door: 3, roof: 4 };
+export const CLS = { wall: 0, trim: 1, glass: 2, door: 3, roof: 4, windowWall: 5 };
 export function classify(name) {
   const n = (name || '').toLowerCase();
   if (/roof/.test(n)) return CLS.roof;
@@ -31,6 +31,12 @@ export const LAYER = { plaster_beige: 0, plaster_white: 1, plaster_grey: 2, bric
 
 /** Choose wall + roof layers for a plan box style. */
 export function surfacesFor(style, rng) {
+  const s = surfacesForStyle(style, rng);
+  s.windows = style !== STYLE.house && style !== STYLE.warehouse;
+  return s;
+}
+
+function surfacesForStyle(style, rng) {
   switch (style) {
     case STYLE.house: return { wall: rng.pick([LAYER.plaster_white, LAYER.plaster_beige, LAYER.plaster_white, LAYER.brick]), roof: rng.pick([LAYER.roof_tiles, LAYER.roof_tiles, LAYER.roof_grey]) };
     case STYLE.warehouse: return { wall: rng.pick([LAYER.corrugated, LAYER.corrugated, LAYER.concrete_wall]), roof: LAYER.concrete };
@@ -116,7 +122,9 @@ function extract(scene) {
     }
   });
   const size = box.getSize(new THREE.Vector3());
-  return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), cls, size: [size.x, size.y, size.z] };
+  // Kit towers without any glazing get procedural windows on their walls.
+  const hasGlass = cls.includes(CLS.glass);
+  return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), cls, size: [size.x, size.y, size.z], hasGlass };
 }
 
 /** Growable typed-array builder for one chunk/LOD. */
@@ -148,9 +156,10 @@ function bake(dst, src, place, surf, tint) {
   const m = place;
   const nm = new THREE.Matrix3().getNormalMatrix(m);
   for (let t = 0; t < src.cls.length; t++) {
-    const k = src.cls[t];
+    let k = src.cls[t];
+    if (k === CLS.wall && !src.hasGlass && surf.windows && Math.abs(src.nrm[t * 9 + 1]) < 0.5) k = CLS.windowWall;
     const layer = k === CLS.roof ? surf.roof : k === CLS.trim ? LAYER.concrete : surf.wall;
-    const tc = k === CLS.wall ? tint : k === CLS.trim ? [0.82, 0.82, 0.8] : [1, 1, 1];
+    const tc = k === CLS.wall || k === CLS.windowWall ? tint : k === CLS.trim ? [0.82, 0.82, 0.8] : [1, 1, 1];
     for (let j = 0; j < 3; j++) {
       const o = (t * 3 + j) * 3;
       tmpP.set(src.pos[o], src.pos[o + 1], src.pos[o + 2]).applyMatrix4(m);
@@ -208,6 +217,11 @@ mat3 kitTangentFrame(vec3 eye_pos, vec3 surf_norm, vec2 uv) {
 float kLayer = floor(vMat.x + 0.5);
 float kCls = floor(vMat.y + 0.5);
 bool kGlass = kCls == 2.0;
+if (kCls == 5.0 && vWuv.y > 4.2) {
+  // Procedural window grid (3.2 m bays, 3.6 m floors) on glazing-less kit walls.
+  vec2 f = fract(vec2(vWuv.x / 3.2, vWuv.y / 3.6));
+  if (f.x > 0.14 && f.x < 0.86 && f.y > 0.24 && f.y < 0.88) kGlass = true;
+}
 bool kDoor = kCls == 3.0;
 float kTile = 3.0;
 for (int i = 0; i < ${tiles.length}; i++) if (float(i) == kLayer) kTile = uTile[i];
@@ -235,7 +249,7 @@ if (kGlass && uNight > 0.01) {
   totalEmissiveRadiance += warm * lit * (0.35 + 0.35 * fract(r * 7.0));
 }`);
   };
-  mat.customProgramCacheKey = () => 'kit-buildings-v1';
+  mat.customProgramCacheKey = () => 'kit-buildings-v2';
   return mat;
 }
 
