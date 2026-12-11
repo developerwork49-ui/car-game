@@ -2,7 +2,7 @@
 
 An original open-world driving game for Android phones. You drive freely through a living coastal city at golden hour. It aims for the freedom and atmosphere of big open-world games, and keeps the precise, satisfying car handling of mobile driving games.
 
-**The whole game is about a 1 MB download.** Every building, road, car, tree, sound effect and music track is generated in code when the game starts. No art or audio files are shipped.
+**The whole game is an APK of about 265 KB.** Every building, road, car, tree, sound effect and music track is generated in code when the game starts. No art or audio files are shipped.
 
 | | |
 |---|---|
@@ -23,7 +23,7 @@ An original open-world driving game for Android phones. You drive freely through
 | **Six cars** | Pip (hatch, FWD), Marlin (sedan), Ridgeback (pickup, AWD), Bruiser (muscle V8), Vesper GT (flat-six sports car) and Volt S (electric). Each has its own engine sound synthesised from a cylinder-firing model, plus its own torque, gearing and grip. |
 | **Jobs** | Taxi fares with a passenger comfort meter and comments, Parcel Rush deliveries against the clock, Precision Parking in packed lots, and Street Sprints with medals. |
 | **Free roam** | 12 postcard spots to discover, 6 speed traps with personal records, a timed Hill Climb up Ridge Drive with medals, plus drift and near-miss rewards. A garage lets you buy cars and pick paint colours. Photo mode adds an orbit camera with time-of-day and weather controls. |
-| **Presentation** | Rotating minimap with GPS routing, a full city map with tap-to-set waypoints, push-button engine start, a draggable steering wheel or buttons or tilt, five camera modes (chase, near, cockpit with live gauges, bumper, cinematic) and a two-station generative in-car radio. |
+| **Presentation** | Rotating minimap with GPS routing, a full city map with tap-to-set waypoints, push-button engine start, a draggable steering wheel or buttons or tilt, five camera modes (chase, near, cockpit with live gauges, bumper, cinematic), a three-station generative in-car radio and a cinematic title sequence. |
 
 ## Controls
 
@@ -57,11 +57,13 @@ src/
   core/               seeded RNG, input, save, perf (dynamic resolution), geometry builder
   world/              layout (road graph, districts), cityPlan (buildings/props), ground raster,
                       collision grid, environment (sky, day-night, ocean, hills), roads, buildings
-                      (facade shader), props (instanced), env map, distance culler
+                      (facade shader), props (instanced), hillroad + ridgeMesh (Ridge Drive),
+                      life (gulls, boats, Ferris wheel, sign), weather, env map, distance culler
+  camera/             chase / cockpit / cinematic rig, title sequence
   vehicle/            specs, physics (pure JS), procedural car models, player car, effects
   traffic/            lane graph + signals, AI traffic (IDM), pedestrians, signal hardware
   audio/              procedural engine/SFX/ambience, generative radio
-  gameplay/           jobs, GPS routing (A*), postcards & style scoring, world markers
+  gameplay/           jobs, GPS routing (A*), postcards, speed traps, hill climb, style scoring, markers
   ui/                 HUD, touch controls, menus, minimap
 android/              ~150-line Java WebView shell (fullscreen, haptics, lifecycle, back button)
 scripts/              build-web.mjs (esbuild), build-apk.sh (Gradle-free APK), shot.mjs (headless screenshots)

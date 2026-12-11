@@ -24,7 +24,7 @@ This document records the decisions behind the game: what was built, why, what w
 | **The city is alive** | Lane-following AI traffic with signals; pedestrians; gulls, boats, a ferry, a plane; day–night cycle; rain showers with thunder; lit windows and streetlights at night; honking when blocked |
 | **Exploring is its own reward** | 9 districts with distinct architecture; 12 postcard spots; 6 speed traps; drift and near-miss rewards; landmarks to steer by; photo mode |
 | **Light, satisfying structure** | 4 job types (Taxi, Parcel Rush, Precision Park, Street Sprint) with medals and tips; cash → 6 cars + paint |
-| **Runs on ordinary phones** | ~1 MB download, procedural everything, instancing, culling, dynamic resolution, quality presets |
+| **Runs on ordinary phones** | ~265 KB APK, procedural everything, instancing, culling, dynamic resolution, quality presets |
 
 ## 3. The key technical decision: procedural web tech instead of a big engine
 
@@ -34,9 +34,9 @@ The brief combined GTA-like ambition with mobile limits and a 4 GB development m
 |---|---|
 | Unity / Unreal | Best tooling for art-heavy games. The editor needs 8–16 GB of RAM and large x86 SDKs, so it can't run on this Chromebook. GTA-style fidelity also needs a large art team and multi-GB downloads. **Rejected for this context.** |
 | Godot 4 | Lighter and runs on ARM. Still needs a GPU-capable editor session and an art pipeline, and Android export templates plus a Gradle build add up to ~1–2 GB. **Viable later.** |
-| **Three.js + procedural generation + native WebView shell** | Everything is code, so it builds and tests headlessly on 2.8 GB of RAM. The whole city is generated from a seed. The APK is ~1 MB. The WebView's GPU path is Chrome's, so performance is good on mid-range phones. **Chosen.** |
+| **Three.js + procedural generation + native WebView shell** | Everything is code, so it builds and tests headlessly on 2.8 GB of RAM. The whole city is generated from a seed. The APK is ~265 KB. The WebView's GPU path is Chrome's, so performance is good on mid-range phones. **Chosen.** |
 
-The trade-off is honest. A procedural, stylised city can't match GTA V's hand-authored detail, and no mobile game at a ~1 MB download can. The target instead is a **cohesive art direction**: stylised low-poly geometry with strong lighting, atmosphere and colour (golden hour, fog, reflections, emissive night lights). That gives "premium and atmospheric" without photorealism, and it holds up on cheap hardware.
+The trade-off is honest. A procedural, stylised city can't match GTA V's hand-authored detail, and no game in a ~265 KB download can. The target instead is a **cohesive art direction**: stylised low-poly geometry with strong lighting, atmosphere and colour (golden hour, fog, reflections, emissive night lights). That gives "premium and atmospheric" without photorealism, and it holds up on cheap hardware.
 
 ### Gradle-free Android build
 
