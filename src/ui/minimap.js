@@ -2,7 +2,7 @@
 // the rotating minimap and the full-screen map sample from it.
 import { SIDEWALK, SHORE_Z, WEST_SHORE_X, COAST_Z, XS, ROAD_TYPES } from '../world/layout.js';
 import { BOUNDS } from '../world/cityPlan.js';
-import { POSTCARDS } from '../gameplay/discovery.js';
+import { POSTCARDS, SPEED_TRAPS, HILL_CLIMB } from '../gameplay/discovery.js';
 import { JOB_TYPES } from '../gameplay/jobs.js';
 import { ridgeRoad, RIDGE } from '../world/hillroad.js';
 
@@ -146,6 +146,16 @@ export class MapRenderer {
         const found = state.found && state.found.has(p.id);
         dot(ctx, X(p.x), Z(p.z), 5 * k + 2, found ? '#ff9ad0' : 'rgba(255,255,255,0.35)', found ? '' : '?', k);
       }
+      // Speed traps (camera squares) and the Hill Climb start flag.
+      for (const t of SPEED_TRAPS) {
+        const s = 6 * k + 2;
+        ctx.fillStyle = '#ffb454';
+        ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+        ctx.lineWidth = 2 * k + 0.5;
+        ctx.fillRect(X(t.x) - s, Z(t.z) - s, s * 2, s * 2);
+        ctx.strokeRect(X(t.x) - s, Z(t.z) - s, s * 2, s * 2);
+      }
+      dot(ctx, X(150), Z(HILL_CLIMB.startZ), 7 * k + 3, '#f4f4f4', '⚑', k);
     }
   }
 

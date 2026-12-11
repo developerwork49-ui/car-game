@@ -234,7 +234,7 @@ export class Menus {
         <div class="map-hint glass">Tap to set a GPS waypoint • drag to pan • pinch / wheel to zoom</div>
         <div class="map-legend glass">
           ${Object.values(JOB_TYPES).map((t) => `<span><b style="color:${t.color}">●</b> ${t.label}</span>`).join('')}
-          <span><b style="color:#ff9ad0">●</b> Postcard</span><span><b style="color:#ffb454">▲</b> You</span>
+          <span><b style="color:#ff9ad0">●</b> Postcard</span><span><b style="color:#ffb454">■</b> Speed trap</span><span><b>⚑</b> Hill climb</span><span><b style="color:#ffb454">▲</b> You</span>
         </div>
         <button class="btn small map-close" data-a="back">Back</button>
       </div>`);

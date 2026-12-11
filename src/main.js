@@ -419,6 +419,7 @@ class Game {
     this.state = 'drive';
     this.startBtn.classList.add('hidden');
     this.hud.show(true);
+    this.hud.setCash(this.save.cash);
     this.touch.show(this.isTouch);
     if (this.radio.station < 0 && this.save.settings.music > 0 && !this.radioStarted) {
       this.radioStarted = true;
@@ -462,6 +463,7 @@ class Game {
     }
     this.prevState = this.state === 'intro' ? 'intro' : 'drive';
     this.state = 'paused';
+    document.querySelectorAll('.coach').forEach((c) => c.remove());
     this.audio.horn(false);
     this.audio.quiet();
     this.touch.show(false);
