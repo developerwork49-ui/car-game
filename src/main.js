@@ -53,10 +53,12 @@ class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = this.quality.shadows;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // PCF (4 taps) rather than PCFSoft: a fraction of the cost on mobile GPUs.
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2400);
     this.perf = new Perf(this.renderer, this.quality);
+    this.perf.cap = this.save.settings.fpsCap ?? 'auto';
     const bloom = this.save.settings.bloom ?? this.quality.bloom;
     this.post = new Post(this.renderer, this.scene, this.camera, { bloom, msaa: this.quality.msaa || 0 });
     this.perf.onScale = () => this.post.resize();
@@ -629,6 +631,11 @@ class Game {
     if (k === 'units') this.hud.setUnits(v);
     if (k === 'weather') this.weather.setEnabled(v);
     if (k === 'bloom') this.post.setBloom(v ?? this.quality.bloom);
+    if (k === 'fpsCap') {
+      this.perf.cap = v;
+      this.perf.autoCap = 0;
+      this.perf.lowSeconds = 0;
+    }
     this.persist();
   }
 
@@ -768,6 +775,10 @@ class Game {
   start() {
     let last = performance.now();
     const loop = (now) => {
+      requestAnimationFrame(loop);
+      // Frame pacing: with a 30 fps cap, skip vsyncs so frames land evenly.
+      const cap = this.perf.frameCap();
+      if (cap && now - last < 1000 / cap - 4) return;
       // Up to 75 ms per frame stays real-time (no slow motion below 20 fps).
       const dt = Math.min((now - last) / 1000, 0.075);
       last = now;
@@ -776,7 +787,6 @@ class Game {
       } catch (e) {
         console.error(e);
       }
-      requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
@@ -867,6 +877,7 @@ class Game {
     const lodForce = this.culler.timer <= 0; // teleports reset the culler timer
     this.culler.update(dt, this.camera.position);
     if (this.world.lod) this.world.lod.update(dt, this.camera.position, lodForce);
+    if (this.world.streamer) this.world.streamer.update(this.camera.position, lodForce);
     this.envMapper.refresh();
     for (const m of this.offerMarkers) {
       const mp = m.group.position;
@@ -875,7 +886,7 @@ class Game {
     const tm = this.targetMarker.group.position;
     this.targetMarker.update(this.clock, Math.hypot(this.camera.position.x - tm.x, this.camera.position.z - tm.z));
     this.post.render(dt);
-    if (this.fpsEl) this.fpsEl.textContent = this.save.settings.showFps ? `${this.perf.fps} fps • ${this.perf.scale.toFixed(2)}x • ${this.renderer.info.render.calls} calls` : '';
+    if (this.fpsEl) this.fpsEl.textContent = this.save.settings.showFps ? `${this.perf.fps} fps${this.perf.frameCap() ? ' (cap 30)' : ''} • ${this.perf.scale.toFixed(2)}x • ${this.renderer.info.render.calls} calls` : '';
     this.input.endFrame();
   }
 
@@ -1100,6 +1111,51 @@ class Game {
       failures: this.assets.failures.slice(),
       loadMs: this.loadTimings,
     };
+  }
+
+  /** GPU geometry footprint by top-level group (test hook for docs/PERFORMANCE.md). */
+  memReport() {
+    const out = {};
+    const seen = new Set();
+    let objects = 0;
+    for (const top of this.scene.children) {
+      const key = top.name || top.type;
+      const r = out[key] || (out[key] = { meshes: 0, visible: 0, mb: 0, tris: 0 });
+      top.traverse((o) => {
+        objects++;
+        if (!o.isMesh || !o.geometry) return;
+        r.meshes++;
+        if (o.visible) r.visible++;
+        const g = o.geometry;
+        if (seen.has(g)) return;
+        seen.add(g);
+        let b = g.index ? g.index.array.byteLength : 0;
+        for (const a of Object.values(g.attributes)) b += a.array.byteLength;
+        r.mb += b / 1048576;
+        r.tris += (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3;
+      });
+    }
+    for (const r of Object.values(out)) { r.mb = +r.mb.toFixed(2); r.tris = Math.round(r.tris); }
+    return { objects, groups: out, gpu: { geometries: this.renderer.info.memory.geometries, textures: this.renderer.info.memory.textures }, stream: this.world.streamer ? this.world.streamer.stats : null };
+  }
+
+  /** CPU cost per frame, excluding GPU rasterisation (test hook). */
+  cpuProfile(frames = 30, dt = 1 / 30) {
+    const t = { total: [], render: [] };
+    const post = this.post;
+    const orig = post.render.bind(post);
+    let r0 = 0;
+    post.render = (d) => { const a = performance.now(); orig(d); r0 = performance.now() - a; };
+    for (let i = 0; i < frames; i++) {
+      const a = performance.now();
+      this.frame(dt);
+      t.total.push(performance.now() - a);
+      t.render.push(r0);
+    }
+    post.render = orig;
+    const stat = (v) => ({ avg: +(v.reduce((x, y) => x + y, 0) / v.length).toFixed(2), max: +Math.max(...v).toFixed(2) });
+    const upd = t.total.map((v, i) => v - t.render[i]);
+    return { update: stat(upd), render: stat(t.render), total: stat(t.total) };
   }
 
   simulate(seconds, input) {

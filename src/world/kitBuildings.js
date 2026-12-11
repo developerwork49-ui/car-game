@@ -144,10 +144,11 @@ class ChunkGeo {
   build() {
     const n = this.verts;
     const pos = new Float32Array(n * 3);
-    const nrm = new Float32Array(n * 3);
+    // Compact vertex format (28 B instead of 43 B): byte normals and ids.
+    const nrm = new Int8Array(n * 3);
     const uv = new Float32Array(n * 2);
     const col = new Uint8Array(n * 3);
-    const mat = new Float32Array(n * 2);
+    const mat = new Uint8Array(n * 2);
     let v = 0;
     const nm = new THREE.Matrix3();
     for (const { src, place, surf, tint } of this.jobs) {
@@ -179,7 +180,7 @@ class ChunkGeo {
           const l = Math.hypot(nx, ny, nz) || 1;
           nx /= l; ny /= l; nz /= l;
           pos[v * 3] = px; pos[v * 3 + 1] = py; pos[v * 3 + 2] = pz;
-          nrm[v * 3] = nx; nrm[v * 3 + 1] = ny; nrm[v * 3 + 2] = nz;
+          nrm[v * 3] = Math.round(nx * 127); nrm[v * 3 + 1] = Math.round(ny * 127); nrm[v * 3 + 2] = Math.round(nz * 127);
           // Box-projected UVs in world metres (the shader divides by tile size).
           const ax = Math.abs(nx);
           const ay = Math.abs(ny);
@@ -195,11 +196,11 @@ class ChunkGeo {
     this.jobs = null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3, true));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     // Tints up to 1.3x are stored /1.3 and restored by the material colour.
     g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
-    g.setAttribute('aMat', new THREE.BufferAttribute(mat, 2));
+    g.setAttribute('aMat', new THREE.BufferAttribute(mat, 2, false));
     g.computeBoundingSphere();
     return g;
   }

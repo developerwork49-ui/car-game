@@ -21,6 +21,7 @@ export const DEFAULT_SAVE = {
     camera: 'chase',
     showFps: false,
     bloom: null, // null = graphics preset default
+    fpsCap: 'auto', // auto | 30 | 60
     weather: true,
     vibration: true,
   },

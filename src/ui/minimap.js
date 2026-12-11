@@ -103,8 +103,18 @@ export class MapRenderer {
     ctx.translate(size / 2, size / 2 + size * 0.12);
     ctx.rotate(yaw);
     ctx.scale(zoom, zoom);
-    ctx.translate(-this.X(px), -this.Z(pz));
-    ctx.drawImage(this.canvas, 0, 0);
+    const cx = this.X(px);
+    const cz = this.Z(pz);
+    ctx.translate(-cx, -cz);
+    // Only blit the part of the city image that can be on screen: the
+    // minimap canvas is small enough that browsers rasterise it on the CPU,
+    // where transforming the whole map image every update is expensive.
+    const r = Math.ceil((size * 0.75) / zoom) + 2;
+    const sx = Math.max(0, Math.floor(cx - r));
+    const sy = Math.max(0, Math.floor(cz - r));
+    const sw = Math.min(this.canvas.width - sx, r * 2);
+    const sh = Math.min(this.canvas.height - sy, r * 2);
+    if (sw > 0 && sh > 0) ctx.drawImage(this.canvas, sx, sy, sw, sh, sx, sy, sw, sh);
     this.drawOverlays(ctx, state, 1 / zoom);
     ctx.restore();
     // Player arrow (always pointing up).

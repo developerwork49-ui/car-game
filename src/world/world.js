@@ -10,6 +10,7 @@ import { buildRoads } from './roads.js';
 import { buildBuildings } from './buildings.js';
 import { buildKitBuildings } from './kitBuildings.js';
 import { LodManager, lodDistances } from './lod.js';
+import { ChunkStreamer } from './streamer.js';
 import { upgradeVegetation } from './vegetation.js';
 import { buildProps } from './props.js';
 import { buildRidge } from './ridgeMesh.js';
@@ -59,9 +60,12 @@ export class World {
         const far = buildBuildings(this.plan, this.quality, { boxes: kit.replacedBoxes, roofs: kit.replacedRoofs, chunk: 160, lod: true });
         this.scene.add(far);
         const dist = lodDistances(this.quality);
+        // Detailed chunks stream in and out of GPU memory around the camera.
+        this.streamer = new ChunkStreamer(this.renderer, { pad: this.quality.streamPad || 100, uploadsPerFrame: 1 });
         for (const [key, ch] of kit.chunks) {
           const imp = far.userData.chunks.get(key) || null;
           this.lod.add({ x: ch.x, z: ch.z, r: ch.r }, [ch.meshes[0], ch.meshes[1], imp], dist);
+          this.streamer.add({ x: ch.x, z: ch.z, r: ch.r }, [ch.meshes[0], ch.meshes[1]], [dist[0], dist[1]]);
         }
       }],
       ['Planting palms', async () => {

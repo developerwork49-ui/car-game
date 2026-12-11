@@ -77,6 +77,11 @@ export class EnvMapper {
   refreshHdri(force) {
     const sky = this.hdri;
     if (!force && sky.version === this.hdriVersion) return false;
+    // Re-baking costs a PMREM pass: lighting drifts slowly, so at most every
+    // 12 s (a 1/256 turn of the sky takes ~9 s anyway).
+    const now = performance.now();
+    if (!force && now - (this.lastBake || 0) < 12000) return false;
+    this.lastBake = now;
     // Ground bounce: warm grey street lit by the sky horizon, darker at night.
     this.ground.copy(sky.horizon).multiplyScalar(0.45).lerp(tmpGround.setRGB(0.16, 0.15, 0.14), 0.4);
     if (!sky.fillRadiance(this.hdriFloat, this.ground)) return false;

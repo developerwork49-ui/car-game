@@ -371,6 +371,7 @@ export class Menus {
         <div class="kicker">Settings</div>
         <h2>Make it yours</h2>
         <div class="set-row"><span>Graphics <small class="kicker">(now: ${QUALITY[g.qualityName].label})</small></span>${seg('quality', [['null', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div>
+        <div class="set-row"><span>Frame rate <small class="kicker">(Auto caps at a steady 30 if 60 isn't reachable)</small></span>${seg('fpsCap', [['auto', 'Auto'], ['30', '30'], ['60', '60']])}</div>
         <div class="set-row"><span>Bloom &amp; glow</span>${seg('bloom', [['null', 'Auto'], ['true', 'On'], ['false', 'Off']])}</div>
         <div class="set-row"><span>Steering</span>${seg('steering', [['wheel', 'Wheel'], ['buttons', 'Buttons'], ['tilt', 'Tilt']])}</div>
         <div class="set-row"><span>Steering sensitivity</span><input type="range" min="0.5" max="1.5" step="0.05" value="${s.sensitivity}" data-r="sensitivity"></div>

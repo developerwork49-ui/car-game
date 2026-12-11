@@ -153,7 +153,12 @@ export class Hud {
       this.lastSp = sp;
     }
     const ratio = Math.min(1, p.rpm / (p.spec.electric ? 15000 : p.spec.redline));
-    this.$.rpm.setAttribute('stroke-dasharray', `${(ratio * ARC_LEN).toFixed(1)} ${ARC_LEN}`);
+    // Only touch the SVG when the arc visibly moves (avoids a repaint per frame).
+    const arc = Math.round(ratio * ARC_LEN);
+    if (arc !== this.lastArc) {
+      this.lastArc = arc;
+      this.$.rpm.setAttribute('stroke-dasharray', `${arc} ${ARC_LEN}`);
+    }
     const gear = p.gear < 0 ? 'R' : p.spec.electric ? 'D' : String(p.gear);
     if (gear !== this.lastGear) {
       this.$.gear.textContent = gear;
@@ -195,10 +200,10 @@ export class Hud {
       this.speechTimer -= dt;
       if (this.speechTimer <= 0) this.$.speech.classList.remove('show');
     }
-    // Minimap at ~20 Hz.
+    // Minimap at ~15 Hz.
     this.miniTimer -= dt;
     if (this.miniTimer <= 0 && this.map) {
-      this.miniTimer = 0.05;
+      this.miniTimer = 0.066;
       const zoom = 1.9 - Math.min(0.9, p.speed / 40);
       this.map.drawMini(this.miniCtx, 150, p.x, p.z, p.yaw, { ...s.mapState, zoom });
     }

@@ -104,8 +104,12 @@ export class Effects {
     pos.set([last.x - px, y, last.z - pz, last.x + px, y, last.z + pz, x + px, y, z + pz, x - px, y, z - pz], i * 12);
     const a = Math.min(0.55, 0.2 + strength * 0.4);
     al.set([a, a, a, a], i * 4);
-    this.skid.geometry.attributes.position.needsUpdate = true;
-    this.skid.geometry.attributes.aAlpha.needsUpdate = true;
+    // Upload only the new segment, not the whole skid-mark ring buffer.
+    const ga = this.skid.geometry.attributes;
+    ga.position.addUpdateRange(i * 12, 12);
+    ga.aAlpha.addUpdateRange(i * 4, 4);
+    ga.position.needsUpdate = true;
+    ga.aAlpha.needsUpdate = true;
     this.lastMarks.set(key, { x, z });
     void nx;
     void nz;
