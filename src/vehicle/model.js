@@ -343,10 +343,16 @@ export function buildPlayerCar(spec, color, envMap, opts = {}) {
 
 /** Player car from a prepared CC0 model (see carAsset.js). */
 function buildAssetPlayerCar(prep, spec, color, envMap, opts) {
-  const mats = vehicleMaterials(envMap, color, { clearcoat: !!opts.clearcoat });
+  // The flagship always gets clear-coat metallic paint, whatever the preset.
+  const mats = vehicleMaterials(envMap, color, { clearcoat: !!opts.clearcoat || !!spec.premium });
+  if (spec.premium) {
+    mats.paint.metalness = 0.62;
+    mats.paint.roughness = 0.2;
+  }
   const rig = buildVehicleRig(prep, mats);
   const { root, body, wheels } = rig;
   const met = prep.metrics;
+  if (spec.premium) addHyperKit(body, prep, envMap);
   const interior = buildInterior(met.cabin, spec, { paint: mats.paint });
   interior.group.visible = false;
   body.add(interior.group);
@@ -357,6 +363,48 @@ function buildAssetPlayerCar(prep, spec, color, envMap, opts) {
   root.add(blob);
   const parts = { noseZ: met.noseZ, tailZ: met.tailZ, lightY: met.lightY, exhaust: met.exhaust, cabin: met.cabin };
   return { root, body, wheels, mats, parts, zOffset: 0, interior, asset: true };
+}
+
+/**
+ * Flagship aero kit on top of the CC0 body: carbon rear wing with endplates,
+ * front splitter, side skirts, rear diffuser and an LED light blade. Sized
+ * from the prepared body so it sits on any wedge-shaped supercar model.
+ */
+function addHyperKit(body, prep, envMap) {
+  const met = prep.metrics;
+  const pos = prep.geoms.paint ? prep.geoms.paint.attributes.position : null;
+  let deckY = met.height * 0.7;
+  if (pos) {
+    deckY = 0;
+    for (let i = 0; i < pos.count; i++) if (pos.getZ(i) > met.tailZ - 0.5) deckY = Math.max(deckY, pos.getY(i));
+  }
+  const w = met.width;
+  const carbon = new THREE.MeshStandardMaterial({ color: 0x15171b, metalness: 0.55, roughness: 0.32, envMap, envMapIntensity: 1.1 });
+  const led = new THREE.MeshStandardMaterial({ color: 0x400404, emissive: 0xff2a1a, emissiveIntensity: 2.2 });
+  const kit = new THREE.Group();
+  kit.name = 'hyper-kit';
+  const box = (sx, sy, sz, x, y, z, mat = carbon, rx = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
+    m.position.set(x, y, z);
+    m.rotation.x = rx;
+    m.castShadow = true;
+    kit.add(m);
+    return m;
+  };
+  const wingZ = met.tailZ - 0.3;
+  const wingY = deckY + 0.17;
+  box(w * 0.8, 0.03, 0.3, 0, wingY, wingZ, carbon, -0.08); // main plane
+  box(w * 0.78, 0.022, 0.1, 0, wingY + 0.04, wingZ + 0.15, carbon, -0.35); // gurney flap
+  for (const sx of [-1, 1]) {
+    box(0.02, 0.15, 0.36, sx * w * 0.4, wingY + 0.01, wingZ + 0.03); // endplates
+    box(0.03, 0.18, 0.06, sx * w * 0.2, deckY + 0.08, wingZ - 0.02); // uprights
+    box(0.035, 0.05, met.length * 0.4, sx * (w / 2 - 0.05), 0.15, (met.noseZ + met.tailZ) / 2); // side skirts
+  }
+  box(w * 0.84, 0.025, 0.2, 0, 0.12, met.noseZ + 0.12); // front splitter
+  box(w * 0.74, 0.04, 0.34, 0, 0.17, met.tailZ - 0.12, carbon, 0.22); // diffuser
+  for (const fx of [-0.3, -0.1, 0.1, 0.3]) box(0.02, 0.12, 0.3, fx * w, 0.17, met.tailZ - 0.14); // diffuser fins
+  box(w * 0.72, 0.022, 0.03, 0, met.lightY + 0.06, met.tailZ - 0.005, led); // LED light blade
+  body.add(kit);
 }
 
 // Dashboard, instrument binnacle with a live needle, and a steering wheel.
@@ -513,7 +561,11 @@ export function blobMaterial() {
  * Single merged geometry for instanced traffic: body parts white (tinted per
  * instance), glass dark, tyres black, lights coloured. Wheels baked in.
  */
-export function buildTrafficGeometry(body, dims) {
+export function buildTrafficGeometry(body, dims, near = false) {
+  if (near) {
+    const np = vehicleLibrary.trafficNear.get(body);
+    return np ? { geometry: vehicleTrafficGeometry(np, { keepPaint: body === 'police' }), parts: null, asset: true } : { geometry: null, asset: false };
+  }
   const prep = vehicleLibrary.traffic.get(body);
   if (prep) return { geometry: vehicleTrafficGeometry(prep, { keepPaint: body === 'police' }), parts: null, asset: true };
   const parts = buildCarParts(body === 'police' ? 'sedan' : body, dims, { zOffset: 0, lod: 1 });

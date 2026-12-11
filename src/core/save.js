@@ -3,9 +3,10 @@ const KEY = 'solacebay.save.v1';
 
 export const DEFAULT_SAVE = {
   cash: 1500,
-  owned: ['pip'],
-  car: 'pip',
-  colors: { pip: 0 },
+  // The flagship Apex is the player's main car from the start (1.2).
+  owned: ['apex', 'pip'],
+  car: 'apex',
+  colors: { apex: 0, pip: 0 },
   stats: { distance: 0, jobs: 0, bestDrift: 0, topSpeed: 0, playTime: 0 },
   postcards: [],
   medals: {},
@@ -40,14 +41,26 @@ function merge(base, extra) {
   return out;
 }
 
+/** Bring older saves up to date (pure; unit-tested). */
+export function migrate(save) {
+  if (!save.v || save.v < 2) {
+    // 1.2: every player gets the flagship Apex as their main car once.
+    if (!save.owned.includes('apex')) save.owned.unshift('apex');
+    save.car = 'apex';
+    save.colors.apex = save.colors.apex || 0;
+    save.v = 2;
+  }
+  return save;
+}
+
 export function loadSave() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return merge(DEFAULT_SAVE, JSON.parse(raw));
+    if (raw) return migrate(merge(DEFAULT_SAVE, JSON.parse(raw)));
   } catch (e) {
     /* storage unavailable */
   }
-  return merge(DEFAULT_SAVE, {});
+  return merge(DEFAULT_SAVE, { v: 2 });
 }
 
 export function writeSave(data) {

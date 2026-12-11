@@ -15,6 +15,8 @@ export const STEERING_WHEEL_MAX_DEG = 450;
 export const FULL_LOCK_UNTIL_KMH = 20;
 export const TAPER_END_KMH = 150;
 export const HIGH_SPEED_LOCK_FRACTION = 0.32;
+export const VMAX_TAPER_FROM_KMH = 220;
+export const VMAX_LOCK_FRACTION = 0.16;
 
 /** Fraction of full lock available at a given speed (m/s). */
 export function lockScale(speed) {
@@ -22,7 +24,12 @@ export function lockScale(speed) {
   if (kmh <= FULL_LOCK_UNTIL_KMH) return 1;
   const f = Math.min(1, (kmh - FULL_LOCK_UNTIL_KMH) / (TAPER_END_KMH - FULL_LOCK_UNTIL_KMH));
   const eased = f * (2 - f); // tapers quickly at first, flattens at the top end
-  return 1 - (1 - HIGH_SPEED_LOCK_FRACTION) * eased;
+  const base = 1 - (1 - HIGH_SPEED_LOCK_FRACTION) * eased;
+  // Hypercar speeds: keep tapering above 220 km/h (~6° of lock at 400 km/h)
+  // so a full wheel input stays a lane change, not a spin.
+  if (kmh <= VMAX_TAPER_FROM_KMH) return base;
+  const g = Math.min(1, (kmh - VMAX_TAPER_FROM_KMH) / (400 - VMAX_TAPER_FROM_KMH));
+  return base - (HIGH_SPEED_LOCK_FRACTION - VMAX_LOCK_FRACTION) * g;
 }
 
 /** Maximum front-wheel angle (rad) at a speed for a car spec. */

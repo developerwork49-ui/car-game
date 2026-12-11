@@ -18,14 +18,17 @@ const PP = (uuid, pid, title, creator, extra = {}) => ({
 export const VEHICLES = [
   { id: 'sedan_a', ...PP('59a67a6c-490e-472e-bae6-5a4d2541f1c7', 'Cz6yDaUcM9', 'Car', 'Quaternius'), car: 'marlin', traffic: true },
   { id: 'sedan_b', ...PP('d35173c8-6078-4367-8f87-b1f2599f0bb7', 'unqqkULtRU', 'Car', 'Quaternius'), car: 'pip', traffic: true },
-  { id: 'sports_a', ...PP('34db1344-31cc-49ac-bc46-c055f68e39ca', '1mkmFkAz5v', 'Sports Car', 'Quaternius'), car: 'vesper', traffic: true },
-  { id: 'sports_b', ...PP('e6410e19-a88f-4158-bc91-c19fccf85028', 'OyqKvX9xNh', 'Sports Car', 'Quaternius'), car: 'volt', traffic: true },
+  { id: 'sports_a', ...PP('34db1344-31cc-49ac-bc46-c055f68e39ca', '1mkmFkAz5v', 'Sports Car', 'Quaternius'), car: 'apex', traffic: true },
+  { id: 'sports_b', ...PP('e6410e19-a88f-4158-bc91-c19fccf85028', 'OyqKvX9xNh', 'Sports Car', 'Quaternius'), car: 'vesper', traffic: true },
   { id: 'sports_c', ...PP('1847cc66-801a-42fd-9a87-47e86c7a5435', 'Gzj704DXdr', 'Sports Car', 'Quaternius'), car: 'bruiser', traffic: true },
-  { id: 'suv', ...PP('e5fbf2ee-5c9e-47d5-8ab6-80cacd463baa', 'xsMtZhBkxL', 'SUV', 'Quaternius'), traffic: true },
+  { id: 'suv', ...PP('e5fbf2ee-5c9e-47d5-8ab6-80cacd463baa', 'xsMtZhBkxL', 'SUV', 'Quaternius'), car: 'volt', traffic: true },
   { id: 'pickup', ...PP('4e925a01-dbb8-4aab-848b-221306b835ea', 'qn4grQgHm8', 'Pickup Truck', 'Quaternius'), car: 'ridgeback', traffic: true },
   { id: 'taxi', ...PP('3622a7bf-f213-44c8-8949-c1bdd1e961a9', 'x43lOScTpN', 'Taxi', 'Quaternius'), traffic: true, fixedPaint: true },
-  { id: 'police', ...PP('179e43ce-b9e0-40cf-8b99-641693d3207e', 'BwwnUrWGmV', 'Police Car', 'Quaternius'), traffic: true, fixedPaint: true },
+  { id: 'police', ...PP('179e43ce-b9e0-40cf-8b99-641693d3207e', 'BwwnUrWGmV', 'Police Car', 'Quaternius'), car: 'interceptor', traffic: true, fixedPaint: true },
   { id: 'truck', ...PP('f4b28921-b45e-4653-b54c-c3976e4ea0fe', 'cXw6oiFtZ8', 'Truck', 'Quaternius'), traffic: true, fixedPaint: true },
+  // 1.2 garage additions (player cars only, not in traffic).
+  { id: 'sports_armored', ...PP('5103fd5d-627e-4bc2-af6b-f5ac4c5a2a5a', 'bG0hEKshdv', 'Sports Car Armored', 'Quaternius'), car: 'havoc' },
+  { id: 'pickup_armored', ...PP('cc992b7f-3e7f-474e-8e45-f80b72010669', 'RUwMItmU4B', 'Pickup Truck Armored', 'Quaternius'), car: 'raider' },
 ];
 
 // ---- Buildings (Kenney City Kit + Suburban, Quaternius, CC0) ----------------

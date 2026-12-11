@@ -8,6 +8,10 @@ import { obbVsObb, resolveStatic } from '../world/collision.js';
 import { RNG, clamp } from '../core/rng.js';
 import { shared } from '../world/environment.js';
 
+// Cars within NEAR_DIST of the camera use the full-detail model (max NEAR_MAX per type).
+const NEAR_DIST = 45;
+const NEAR_MAX = 6;
+
 export const TRAFFIC_TYPES = [
   { body: 'sedan', weight: 30, mass: 1450, dims: { length: 4.6, width: 1.82, height: 1.44, wheelbase: 2.75, track: 1.56, wheelR: 0.32 } },
   { body: 'hatch', weight: 22, mass: 1100, dims: { length: 3.9, width: 1.74, height: 1.48, wheelbase: 2.45, track: 1.48, wheelR: 0.31 } },
@@ -84,6 +88,18 @@ export class Traffic {
       if (t.taxi && !asset) addTaxiSign(geometry, t.dims);
       const mesh = new THREE.InstancedMesh(geometry, this.material, this.max);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3);
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.castShadow = quality.shadows;
+      scene.add(mesh);
+      return mesh;
+    });
+    // Full-detail versions for the few cars right next to the camera.
+    this.nearMeshes = TRAFFIC_TYPES.map((t) => {
+      const { geometry } = buildTrafficGeometry(t.body, t.dims, true);
+      if (!geometry) return null;
+      const mesh = new THREE.InstancedMesh(geometry, this.material, NEAR_MAX);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NEAR_MAX * 3), 3);
       mesh.count = 0;
       mesh.frustumCulled = false;
       mesh.castShadow = quality.shadows;
@@ -438,15 +454,18 @@ export class Traffic {
     return impact;
   }
 
-  render(night) {
+  render(night, cam = null) {
     const counts = new Array(this.meshes.length).fill(0);
+    const nearCounts = new Array(this.meshes.length).fill(0);
     const m = this.m;
     let li = 0;
     const lights = this.lights;
     const headOn = night > 0.25;
     for (const a of this.agents) {
-      const mesh = this.meshes[a.type];
-      const i = counts[a.type]++;
+      const nm = this.nearMeshes[a.type];
+      const near = nm && cam && nearCounts[a.type] < NEAR_MAX && (a.body.x - cam.x) ** 2 + (a.body.z - cam.z) ** 2 < NEAR_DIST * NEAR_DIST;
+      const mesh = near ? nm : this.meshes[a.type];
+      const i = near ? nearCounts[a.type]++ : counts[a.type]++;
       const b = a.body;
       this.q.setFromAxisAngle(this.up, b.yaw);
       this.v.set(b.x, 0, b.z);
@@ -484,6 +503,12 @@ export class Traffic {
       mesh.count = counts[t];
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    });
+    this.nearMeshes.forEach((mesh, t) => {
+      if (!mesh) return;
+      mesh.count = nearCounts[t];
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
     });
     lights.count = li;
     lights.instanceMatrix.needsUpdate = true;

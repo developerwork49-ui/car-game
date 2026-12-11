@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { VehiclePhysics } from '../src/vehicle/physics.js';
-import { CARS, ratings } from '../src/vehicle/specs.js';
+import { CARS, CAR_BY_ID, ratings } from '../src/vehicle/specs.js';
 
 const dt = 1 / 120;
 const run = (p, secs, input) => { for (let i = 0; i < secs * 120; i++) p.step(dt, { throttle: 0, brake: 0, steer: 0, handbrake: false, ...input }); };
@@ -12,7 +12,9 @@ for (const spec of CARS) {
     run(p, 12, { throttle: 1 });
     assert.ok(p.speed * 3.6 > 100, `reaches 100 km/h in 12 s (got ${(p.speed * 3.6).toFixed(0)})`);
     let stopped = false;
-    for (let i = 0; i < 6 * 120 && !stopped; i++) {
+    // At least ~1 g average deceleration from whatever speed it reached.
+    const window = Math.max(6, p.speed / 9.81 * 1.0 + 1);
+    for (let i = 0; i < window * 120 && !stopped; i++) {
       p.step(dt, { throttle: 0, brake: 1, steer: 0, handbrake: false });
       stopped = p.speed < 0.3;
     }
@@ -24,7 +26,7 @@ for (const spec of CARS) {
 }
 
 test('brake at standstill engages reverse, throttle returns to drive', () => {
-  const p = new VehiclePhysics(CARS[0]);
+  const p = new VehiclePhysics(CAR_BY_ID.pip);
   run(p, 2, { brake: 1 });
   assert.equal(p.gear, -1);
   assert.ok(p.forwardSpeed < -1, 'moving backwards');
@@ -34,7 +36,7 @@ test('brake at standstill engages reverse, throttle returns to drive', () => {
 });
 
 test('turning direction matches steering input', () => {
-  const p = new VehiclePhysics(CARS[1]);
+  const p = new VehiclePhysics(CAR_BY_ID.marlin);
   run(p, 3, { throttle: 0.5 });
   const yaw0 = p.yaw;
   run(p, 1, { throttle: 0.3, steer: 1 });
@@ -48,7 +50,7 @@ test('cars have distinct personalities', () => {
 });
 
 test('handbrake induces a slide at speed', () => {
-  const p = new VehiclePhysics(CARS[3]);
+  const p = new VehiclePhysics(CAR_BY_ID.bruiser);
   run(p, 4, { throttle: 1 });
   let maxLat = 0;
   for (let i = 0; i < 120; i++) { p.step(dt, { throttle: 0.4, brake: 0, steer: 0.8, handbrake: true }); maxLat = Math.max(maxLat, Math.abs(p.lateralSpeed)); }

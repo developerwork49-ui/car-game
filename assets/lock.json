@@ -299,6 +299,11 @@
   "bytes": 273012,
   "sha256": "9d6b2e33af0d37bf42b2e7af850949f4efd0ddbb9a88077812d152d8b4c1c3eb"
  },
+ "models/pickup_armored.glb": {
+  "url": "https://static.poly.pizza/cc992b7f-3e7f-474e-8e45-f80b72010669.glb",
+  "bytes": 603396,
+  "sha256": "38f1cae38a5302cf702edd2c7459bdf104b17ec2fdbc8465330c1a6b99b4375b"
+ },
  "models/pines.glb": {
   "url": "https://static.poly.pizza/42a2a958-040d-4ce3-bae5-2332c1282cb5.glb",
   "bytes": 2675812,
@@ -328,6 +333,11 @@
   "url": "https://static.poly.pizza/34db1344-31cc-49ac-bc46-c055f68e39ca.glb",
   "bytes": 175100,
   "sha256": "bbb1c718d2aaf5f4344e9fb2cd66d8332a998a515b09ddd4dfa14698d787124e"
+ },
+ "models/sports_armored.glb": {
+  "url": "https://static.poly.pizza/5103fd5d-627e-4bc2-af6b-f5ac4c5a2a5a.glb",
+  "bytes": 466292,
+  "sha256": "576fdba029628a3efd10be90d706aa5025e76225eaef4cf744ddd622322cb43c"
  },
  "models/sports_b.glb": {
   "url": "https://static.poly.pizza/e6410e19-a88f-4158-bc91-c19fccf85028.glb",

@@ -16,6 +16,8 @@ const PART_NAMES = Object.keys(PART);
 function classifyByName(name) {
   const n = (name || '').toLowerCase();
   if (/window|glass|windshield/.test(n)) return PART.glass;
+  // Police light bars and sirens keep their own colours when repainted.
+  if (/(blue|red|white) ?lights?|siren|beacon/.test(n)) return PART.fixed;
   if (/head ?light|front ?light/.test(n)) return PART.headlight;
   if (/tail|brake|back ?light|rear ?light/.test(n)) return PART.taillight;
   if (/black|tire|tyre|rubber|dark/.test(n)) return PART.rubber;
@@ -123,7 +125,7 @@ function harvest(src, xf) {
 }
 
 /** Atlas models: the most common saturated colour (by area) is the paint. */
-function promoteDominantPaint(parts) {
+function promoteDominantPaint(parts, hintHue = null) {
   const fixed = parts[PART.fixed];
   if (!fixed || parts[PART.paint]) return;
   const area = new Map();
@@ -141,6 +143,18 @@ function promoteDominantPaint(parts) {
   let best = null;
   let bestA = 0;
   for (const [k, v] of area) if (v > bestA) { bestA = v; best = k; }
+  // A hue hint (degrees) picks the largest colour near that hue instead,
+  // for models whose body colour covers less area than their armour/trim.
+  if (hintHue !== null) {
+    let hb = null;
+    let ha = 0;
+    for (const [k, v] of area) {
+      const [r, g, b] = k.split(',').map((x) => Number(x) / 20);
+      const d = Math.abs(((hueOf(r, g, b) - hintHue + 540) % 360) - 180);
+      if (d < 35 && v > ha) { ha = v; hb = k; }
+    }
+    if (hb) best = hb;
+  }
   const paint = { pos: [], col: [] };
   const rest = { pos: [], col: [] };
   for (let i = 0; i < fixed.pos.length; i += 9) {
@@ -152,6 +166,15 @@ function promoteDominantPaint(parts) {
   parts[PART.paint] = paint;
   parts[PART.fixed] = rest;
   parts.paintColor = best.split(',').map((v) => Number(v) / 20);
+}
+
+function hueOf(r, g, b) {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  if (max === min) return 0;
+  const d = max - min;
+  let h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return h * 60;
 }
 
 function geometryFrom(bucket, crease) {
@@ -215,7 +238,7 @@ export function prepareVehicle(src, opts = {}) {
   const place = new THREE.Matrix4().makeTranslation(0, shiftY, shiftZ).multiply(new THREE.Matrix4().makeScale(s, s, s));
   const xf = (arr) => { for (let i = 0; i < arr.length; i += 3) { tmpV.set(arr[i], arr[i + 1], arr[i + 2]).applyMatrix4(place); arr[i] = tmpV.x; arr[i + 1] = tmpV.y; arr[i + 2] = tmpV.z; } };
   for (const k of Object.keys(raw.parts)) xf(raw.parts[k].pos);
-  promoteDominantPaint(raw.parts);
+  promoteDominantPaint(raw.parts, opts.paintHue ?? null);
   if (!raw.parts.paintColor && raw.parts[PART.paint]) raw.parts.paintColor = raw.parts[PART.paint].col.slice(0, 3);
 
   // 4) Geometries per part (curved panels get creased normals instead of facets).

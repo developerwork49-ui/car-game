@@ -1,10 +1,38 @@
-// Vehicle line-up. Each car has its own mass, engine, gearing, grip and
-// sound character so they genuinely feel different on the road.
+// Vehicle line-up (garage order). Car 1 is the flagship Apex; every car has
+// its own mass, engine, gearing, grip and sound character so they genuinely
+// feel different on the road.
+//
+// vmax: electronic speed limiter (m/s).  boost: nitro thrust multiplier.
+// offroad: 0..1, how much of the grip/rolling-resistance penalty on grass
+// and sand the tyres and suspension shrug off.
 //
 // a/b: CG to front/rear axle (m).  torque: peak engine torque (Nm).
 // grip: tyre friction coefficient.  drag: 0.5*rho*Cd*A.  brake: max brake force (N).
 
 export const CARS = [
+  {
+    // Car 1: the flagship. Fastest car in the game (electronically limited
+    // to 400 km/h), hybrid V12 with its own engine voice (sound.hyper).
+    id: 'apex',
+    name: 'Apex V12',
+    maker: 'Solace Motorworks',
+    blurb: 'The flagship hypercar. Hybrid V12, carbon tub, active aero. Limited to 400 km/h, and it gets there.',
+    class: 'Hypercar',
+    price: 0,
+    premium: true,
+    body: 'hyper',
+    dims: { length: 4.62, width: 2.02, height: 1.16, wheelbase: 2.72, track: 1.72, wheelR: 0.35 },
+    mass: 1450, a: 1.42, b: 1.30, cgH: 0.40,
+    drive: 'AWD',
+    torque: 1100, idle: 1000, peakRpm: 6500, redline: 9200,
+    gears: [3.1, 2.15, 1.62, 1.28, 1.04, 0.86, 0.72], final: 3.1, reverse: 3.0,
+    grip: 1.25, drag: 0.27, roll: 10, brake: 26000, downforce: 0.9,
+    steerLock: 0.64, steerSpeed: 4.4,
+    vmax: 400 / 3.6,
+    boost: 1.15,
+    sound: { cyl: 12, pitch: 1.32, rough: 0.12, bass: 0.6, whine: 0.35, pop: 0.55, hyper: true },
+    colors: [0xf3f1ec, 0x0d0e10, 0xff5a14, 0x1f5fff, 0x0f5a3a],
+  },
   {
     id: 'pip',
     name: 'Pip',
@@ -29,7 +57,7 @@ export const CARS = [
     maker: 'Aurelia',
     blurb: 'A refined touring sedan. Smooth power, composed handling, built for long coastal drives.',
     class: 'Sedan',
-    price: 6000,
+    price: 2000,
     body: 'sedan',
     dims: { length: 4.75, width: 1.85, height: 1.45, wheelbase: 2.85, track: 1.58, wheelR: 0.33 },
     mass: 1520, a: 1.35, b: 1.5, cgH: 0.53,
@@ -47,7 +75,7 @@ export const CARS = [
     maker: 'Hollis',
     blurb: 'A torque-rich pickup. Heavy, lazy to turn, impossible to push around.',
     class: 'Pickup',
-    price: 9000,
+    price: 2800,
     body: 'pickup',
     dims: { length: 5.3, width: 2.0, height: 1.85, wheelbase: 3.25, track: 1.72, wheelR: 0.40 },
     mass: 2150, a: 1.45, b: 1.8, cgH: 0.78,
@@ -60,12 +88,49 @@ export const CARS = [
     colors: [0x8a2c1d, 0x2c3e2a, 0xd9d4c7, 0x22252a, 0x3a5f8a],
   },
   {
+    id: 'volt',
+    name: 'Volt S',
+    maker: 'Lumen',
+    blurb: 'A silent electric SUV with dual motors. Family-sized, brutally quick off the line, endless shove.',
+    class: 'Electric SUV',
+    price: 3500,
+    body: 'suv',
+    dims: { length: 4.8, width: 1.98, height: 1.68, wheelbase: 2.92, track: 1.68, wheelR: 0.37 },
+    mass: 2180, a: 1.46, b: 1.46, cgH: 0.56,
+    drive: 'AWD',
+    electric: true,
+    torque: 720, idle: 0, peakRpm: 4500, redline: 15000,
+    gears: [1.0], final: 8.5, reverse: 8.5,
+    grip: 1.08, drag: 0.36, roll: 13, brake: 21000, downforce: 0.6,
+    steerLock: 0.67, steerSpeed: 3.6,
+    sound: { cyl: 0, pitch: 1.0, rough: 0, bass: 0, whine: 1.0, pop: 0 },
+    colors: [0xf4f4f4, 0x16181c, 0x3d6b8f, 0x8f2d3d, 0x9aa3ad],
+  },
+  {
+    id: 'interceptor',
+    name: 'Interceptor',
+    maker: 'Bayside Pursuit',
+    blurb: 'A decommissioned pursuit special. Tuned V8, stiff springs and brakes that never fade. Lights still work.',
+    class: 'Pursuit',
+    price: 4200,
+    body: 'police',
+    dims: { length: 4.7, width: 1.9, height: 1.42, wheelbase: 2.85, track: 1.6, wheelR: 0.34 },
+    mass: 1700, a: 1.36, b: 1.49, cgH: 0.5,
+    drive: 'RWD',
+    torque: 560, idle: 750, peakRpm: 5000, redline: 7000,
+    gears: [3.1, 2.1, 1.5, 1.15, 0.92, 0.76], final: 3.3, reverse: 3.2,
+    grip: 1.14, drag: 0.36, roll: 14, brake: 21000, downforce: 0.4,
+    steerLock: 0.66, steerSpeed: 3.8,
+    sound: { cyl: 8, pitch: 0.95, rough: 0.5, bass: 0.85, whine: 0.25, pop: 0.35 },
+    colors: [0xf4f4f4, 0x15171b, 0x24324a, 0x7a7f86, 0x8a1c1c],
+  },
+  {
     id: 'bruiser',
     name: 'Bruiser',
     maker: 'Stanton',
     blurb: 'Old-school muscle. A thundering V8, a loose rear end and zero apologies.',
     class: 'Muscle',
-    price: 16000,
+    price: 4800,
     body: 'muscle',
     dims: { length: 4.8, width: 1.92, height: 1.32, wheelbase: 2.8, track: 1.6, wheelR: 0.34 },
     mass: 1620, a: 1.28, b: 1.52, cgH: 0.5,
@@ -78,12 +143,50 @@ export const CARS = [
     colors: [0xc22a2a, 0x111111, 0x2a5fc2, 0xe8a33d, 0xe8e6e1],
   },
   {
+    id: 'raider',
+    name: 'Raider',
+    maker: 'Hollis',
+    blurb: 'An armoured off-road truck. Long-travel suspension, locking diffs and tyres that bite in sand and grass.',
+    class: 'Off-road',
+    price: 5500,
+    body: 'offroad',
+    dims: { length: 5.35, width: 2.15, height: 1.95, wheelbase: 3.2, track: 1.78, wheelR: 0.44 },
+    mass: 2350, a: 1.5, b: 1.7, cgH: 0.82,
+    drive: 'AWD',
+    torque: 680, idle: 650, peakRpm: 3000, redline: 5400,
+    gears: [3.4, 2.1, 1.45, 1.08, 0.84], final: 3.7, reverse: 3.3,
+    grip: 1.02, drag: 0.85, roll: 20, brake: 21000, downforce: 0,
+    steerLock: 0.65, steerSpeed: 2.8,
+    offroad: 0.85,
+    sound: { cyl: 6, pitch: 0.66, rough: 0.8, bass: 0.95, whine: 0.2, pop: 0.05 },
+    colors: [0xd4a017, 0x4b5320, 0xb33a1e, 0xe6e2d8, 0x2b2e33],
+  },
+  {
+    id: 'havoc',
+    name: 'Havoc',
+    maker: 'Stanton',
+    blurb: 'A caged, armour-plated rally build. Short gears, a loose tail and a turbo four that spits flames.',
+    class: 'Rally / Drift',
+    price: 6000,
+    body: 'rally',
+    dims: { length: 4.75, width: 2.05, height: 1.42, wheelbase: 2.72, track: 1.66, wheelR: 0.35 },
+    mass: 1420, a: 1.3, b: 1.42, cgH: 0.47,
+    drive: 'RWD',
+    torque: 520, idle: 950, peakRpm: 5600, redline: 8200,
+    gears: [3.0, 2.15, 1.65, 1.32, 1.1, 0.94], final: 3.9, reverse: 3.2,
+    grip: 1.02, drag: 0.4, roll: 14, brake: 18500, downforce: 0.3,
+    steerLock: 0.68, steerSpeed: 4.6,
+    offroad: 0.45,
+    sound: { cyl: 4, pitch: 1.18, rough: 0.55, bass: 0.6, whine: 0.6, pop: 0.85 },
+    colors: [0xf2b705, 0x1b5e9e, 0xd7261e, 0x111111, 0xeeeeee],
+  },
+  {
     id: 'vesper',
     name: 'Vesper GT',
     maker: 'Corsa',
     blurb: 'A mid-engined grand tourer. Razor-sharp, screaming flat-six, rewards a delicate touch.',
     class: 'Sports',
-    price: 28000,
+    price: 6500,
     body: 'coupe',
     dims: { length: 4.5, width: 1.95, height: 1.2, wheelbase: 2.62, track: 1.65, wheelR: 0.34 },
     mass: 1390, a: 1.4, b: 1.22, cgH: 0.44,
@@ -94,25 +197,6 @@ export const CARS = [
     steerLock: 0.64, steerSpeed: 4.2,
     sound: { cyl: 6, pitch: 1.25, rough: 0.2, bass: 0.55, whine: 0.15, pop: 0.45 },
     colors: [0xe8e6e1, 0xd8432a, 0x1f6fd1, 0xf2b630, 0x222222],
-  },
-  {
-    id: 'volt',
-    name: 'Volt S',
-    maker: 'Lumen',
-    blurb: 'Silent, electric, brutally quick off the line. One gear, endless shove.',
-    class: 'Electric',
-    price: 36000,
-    body: 'ev',
-    dims: { length: 4.7, width: 1.93, height: 1.42, wheelbase: 2.9, track: 1.66, wheelR: 0.35 },
-    mass: 2050, a: 1.45, b: 1.45, cgH: 0.46,
-    drive: 'AWD',
-    electric: true,
-    torque: 720, idle: 0, peakRpm: 4500, redline: 15000,
-    gears: [1.0], final: 8.5, reverse: 8.5,
-    grip: 1.12, drag: 0.3, roll: 13, brake: 21000, downforce: 0.6,
-    steerLock: 0.67, steerSpeed: 3.6,
-    sound: { cyl: 0, pitch: 1.0, rough: 0, bass: 0, whine: 1.0, pop: 0 },
-    colors: [0xf4f4f4, 0x16181c, 0x3d6b8f, 0x8f2d3d, 0x9aa3ad],
   },
 ];
 
@@ -125,9 +209,9 @@ export function ratings(spec) {
   const topRatio = spec.gears[spec.gears.length - 1] * spec.final;
   const redlineSpeed = ((spec.redline / 60) * 2 * Math.PI * spec.dims.wheelR) / topRatio;
   const dragTop = Math.cbrt((kw * 1000 * 0.85) / spec.drag);
-  const top = Math.min(redlineSpeed, dragTop);
+  const top = Math.min(redlineSpeed, dragTop, spec.vmax || Infinity);
   return {
-    speed: Math.min(1, top / 85),
+    speed: Math.min(1, top / 112),
     accel: Math.min(1, powerToWeight / 260),
     handling: Math.min(1, (spec.grip * spec.steerSpeed) / 5.2 - spec.cgH * 0.2),
     braking: Math.min(1, spec.brake / spec.mass / 12),

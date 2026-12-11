@@ -868,7 +868,7 @@ class Game {
         this.audio.shipHorn(Math.hypot(fp.x - p.x, fp.z - p.z));
       }
       this.signals.update(this.traffic.time);
-      this.traffic.render(this.env.night);
+      this.traffic.render(this.env.night, this.camera.position);
       this.peds.render();
       this.effects.update(dt);
     }

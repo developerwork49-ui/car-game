@@ -169,7 +169,10 @@ export class VehiclePhysics {
     const transfer = m * this.ax * s.cgH / L;
     const fzF = Math.max(0, m * GRAVITY * s.b / L - transfer + down * 0.45);
     const fzR = Math.max(0, m * GRAVITY * s.a / L + transfer + down * 0.55);
-    const mu = s.grip * this.surface.grip * (1 - 0.16 * this.wet);
+    // Off-road tyres/suspension shrug off part of the grass/sand penalty.
+    const off = s.offroad || 0;
+    const surfGrip = this.surface.grip < 1 ? this.surface.grip + (1 - this.surface.grip) * off * 0.7 : this.surface.grip;
+    const mu = s.grip * surfGrip * (1 - 0.16 * this.wet);
 
     // ---- engine, clutch and gearbox ----
     const ratio = this.gearRatio(this.gear);
@@ -264,7 +267,7 @@ export class VehiclePhysics {
     this.slipRear = Math.abs(alphaR);
 
     // ---- resistances ----
-    const roll = s.roll * this.surface.roll;
+    const roll = s.roll * (1 + (this.surface.roll - 1) * (1 - off * 0.75));
     const dragX = -s.drag * vxB * speed - roll * vxB;
     const dragY = -s.drag * vyB * speed * 2 - roll * vyB * 0.5;
 

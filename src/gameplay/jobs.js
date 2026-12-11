@@ -1,5 +1,6 @@
 // Driving jobs: taxi fares, parcel rush deliveries, precision parking and
 // street sprints. Each job is a small state machine fed with player telemetry.
+import { PAY_SCALE } from './economy.js';
 import { RNG, clamp } from '../core/rng.js';
 import { routeLength } from './route.js';
 import { districtAt, DISTRICTS } from '../world/layout.js';
@@ -158,6 +159,8 @@ export class Jobs {
       offer.title = `${(len / 1000).toFixed(1)} km street sprint`;
       offer.desc = `Hit every checkpoint. Gold under ${offer.gold}s.`;
     }
+    // Economy balance (see economy.js): offers show what they really pay.
+    offer.pay = Math.round(offer.pay * PAY_SCALE);
     return offer;
   }
 
@@ -314,7 +317,7 @@ export class Jobs {
           job.stopIndex++;
           this.emit({ type: 'checkpoint', job });
           if (job.stopIndex >= job.offer.stops.length) {
-            const bonus = Math.round(job.timeLeft * 4 * (job.cargo / 100));
+            const bonus = Math.round(job.timeLeft * 4 * (job.cargo / 100) * PAY_SCALE);
             return this.finish(true, 'All parcels delivered', job.offer.pay + bonus, { bonus, cargo: Math.round(job.cargo) });
           }
           job.target = job.offer.stops[job.stopIndex];
@@ -338,7 +341,7 @@ export class Jobs {
           if (job.hold > 1.2) {
             const used = 75 - job.timeLeft;
             const medal = used < 20 ? 'gold' : used < 35 ? 'silver' : 'bronze';
-            const pay = job.offer.pay + { gold: 300, silver: 150, bronze: 50 }[medal] + Math.round(job.precision * 100);
+            const pay = job.offer.pay + Math.round(({ gold: 300, silver: 150, bronze: 50 }[medal] + job.precision * 100) * PAY_SCALE);
             return this.finish(true, `Parked in ${used.toFixed(1)}s`, pay, { medal });
           }
         } else job.hold = 0;

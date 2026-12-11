@@ -244,6 +244,28 @@ export class AudioSystem {
       sub.connect(sg).connect(out);
       sub.start();
       e.sub = { o: sub, g: sg };
+      // Flagship hybrid V12 (Apex): two extra voices no other car has - a
+      // resonant intake howl two octaves above the firing note, and the
+      // e-motor's rising whine under load.
+      if (snd.hyper) {
+        const howl = ctx.createOscillator();
+        howl.type = 'sawtooth';
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 6;
+        bp.frequency.value = 1400;
+        const hg = ctx.createGain();
+        hg.gain.value = 0;
+        howl.connect(bp).connect(hg).connect(out);
+        howl.start();
+        const motor = ctx.createOscillator();
+        motor.type = 'sine';
+        const mg = ctx.createGain();
+        mg.gain.value = 0;
+        motor.connect(mg).connect(out);
+        motor.start();
+        e.hyper = { howl, bp, hg, motor, mg };
+      }
       // Turbo / supercharger whine for sporty engines.
       if (snd.whine > 0) {
         const w = ctx.createOscillator();
@@ -263,7 +285,7 @@ export class AudioSystem {
     if (!e) return;
     const t = this.ctx.currentTime;
     e.out.gain.setTargetAtTime(0, t, 0.05);
-    const nodes = [...e.layers.map((l) => l.src), e.sub?.o, e.turbo?.o, e.whine1?.o, e.whine2?.o, e.buzz?.o].filter(Boolean);
+    const nodes = [...e.layers.map((l) => l.src), e.sub?.o, e.turbo?.o, e.whine1?.o, e.whine2?.o, e.buzz?.o, e.hyper?.howl, e.hyper?.motor].filter(Boolean);
     setTimeout(() => nodes.forEach((n) => { try { n.stop(); } catch (err) { /* already stopped */ } }), 400);
     this.engine = null;
   }
@@ -354,6 +376,15 @@ export class AudioSystem {
     const firing = (rpm / 60) * (spec.sound.cyl / 2);
     e.sub.o.frequency.setTargetAtTime(firing / 2, t, 0.03);
     e.sub.g.gain.setTargetAtTime(spec.sound.bass * 0.22 * (0.5 + load * 0.5), t, 0.05);
+    if (e.hyper) {
+      const h = e.hyper;
+      const x = clamp(rpm / spec.redline, 0, 1);
+      h.howl.frequency.setTargetAtTime(firing * 2, t, 0.02);
+      h.bp.frequency.setTargetAtTime(900 + x * 2600, t, 0.05);
+      h.hg.gain.setTargetAtTime((0.04 + load * 0.16) * x * x * limiterCut, t, 0.04);
+      h.motor.frequency.setTargetAtTime(220 + Math.abs(p.speed) * 22, t, 0.05);
+      h.mg.gain.setTargetAtTime(0.035 * load * clamp(p.speed / 30, 0.2, 1), t, 0.08);
+    }
     if (e.turbo) {
       e.turbo.o.frequency.setTargetAtTime(900 + rpm * 0.5, t, 0.1);
       e.turbo.g.gain.setTargetAtTime(spec.sound.whine * 0.03 * load * clamp(rpm / spec.redline, 0, 1), t, 0.1);
