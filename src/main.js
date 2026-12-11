@@ -1008,6 +1008,8 @@ class Game {
       beachDist: Math.max(0, SHORE_Z - 40 - p.z), district: this.lastDistrict,
     });
     this.rig.lookBack = this.input.down('KeyB');
+    const pj = this.jobs.active;
+    this.rig.parkingAssist = !!(pj && pj.kind === 'parking' && pj.dist !== undefined && pj.dist < 30 && p.speed < 6);
     if (!this.freezeCam) this.rig.update(dt, player);
     // ---- HUD ----
     this.streetTimer -= dt;

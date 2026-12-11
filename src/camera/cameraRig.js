@@ -58,8 +58,10 @@ export class CameraRig {
     let fov = this.fovBase;
     if (this.mode === 'chase' || this.mode === 'near') {
       const near = this.mode === 'near';
-      const dist = (near ? 5.2 : 7.4) + clamp(speed * 0.045, 0, 2.2) + car.spec.dims.length * 0.35;
-      const height = (near ? 1.9 : 2.7) + car.spec.dims.height * 0.35;
+      // Parking assist eases the camera up into a near-overhead view.
+      this.assist = damp(this.assist || 0, this.parkingAssist ? 1 : 0, 2.5, dt);
+      const dist = (near ? 5.2 : 7.4) + clamp(speed * 0.045, 0, 2.2) + car.spec.dims.length * 0.35 - this.assist * 2.0;
+      const height = (near ? 1.9 : 2.7) + car.spec.dims.height * 0.35 + this.assist * 4.2;
       const want = this.tmp.set(carPos.x - fx * dist, carPos.y + height, carPos.z - fz * dist);
       this.pullIn(carPos, want);
       if (snap) this.pos.copy(want);
@@ -69,7 +71,7 @@ export class CameraRig {
         // Never let the camera lag too far behind at high speed.
         this.pos.y = lerp(this.pos.y, want.y, 1 - Math.exp(-dt * 6));
       }
-      this.look.set(carPos.x + fx * 3.5, carPos.y + 1.15, carPos.z + fz * 3.5);
+      this.look.set(carPos.x + fx * 3.5 * (1 - this.assist * 0.3), carPos.y + 1.15 - this.assist * 0.6, carPos.z + fz * 3.5 * (1 - this.assist * 0.3));
       fov = this.fovBase + clamp((speed - 10) * 0.35, 0, 18);
     } else if (this.mode === 'cockpit') {
       // Driver's eye, riding the suspension; looks back with the mirror key.
