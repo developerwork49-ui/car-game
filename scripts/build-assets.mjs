@@ -357,7 +357,9 @@ if (want('skies')) {
 if (want('surfaces')) {
   for (const s of SURFACES) { buildSurface(s); log('surface', s.id); }
 } else catalog.surfaces = prevCatalog.surfaces || {};
-if (want('walls')) { buildWallArrays(); log('wall arrays'); } else catalog.wallArray = prevCatalog.wallArray;
+// 1.2: buildings use clean procedural colours; the photo-scanned wall
+// arrays are no longer built or shipped (buildWallArrays kept for reference).
+void buildWallArrays;
 
 let total = 0;
 const tally = (o) => { for (const v of Object.values(o)) { if (v && typeof v === 'object') { if (typeof v.bytes === 'number' && v.path) total += v.bytes; tally(v); } } };

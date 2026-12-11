@@ -1,13 +1,14 @@
 // Kit buildings: CC0 Kenney / Quaternius building meshes placed on the city
-// plan's lots, textured with photo-scanned PBR walls, merged per chunk.
+// plan's lots, finished in a clean stylised look (1.2): flat pastel and
+// stone colours per building, crisp procedural window grids with frames,
+// soft street-level occlusion - no noisy photo textures.
 //
 //   LOD0  full kit mesh                 (near, casts shadows)
 //   LOD1  simplified kit mesh            (mid distance)
-//   LOD2  textured box "impostor" from the 1.0 facade shader (far → horizon)
+//   LOD2  coloured box "impostor" from the 1.0 facade shader (far → horizon)
 //
-// All kit buildings in a chunk share one MeshStandardMaterial whose wall,
-// roof and trim textures come from KTX2 texture arrays (one layer per
-// surface), so each chunk/LOD is a single draw call.
+// All kit buildings share one material and colours live in the vertices,
+// so each chunk/LOD is a single draw call and the shader needs no textures.
 import * as THREE from 'three';
 import { RNG, clamp } from '../core/rng.js';
 import { STYLE } from './cityPlan.js';
@@ -26,25 +27,32 @@ export function classify(name) {
   return CLS.wall; // _defaultMat, BrickRed …
 }
 
-// Wall-array layer ids (must match WALL_LAYERS in build-assets.mjs).
-export const LAYER = { plaster_beige: 0, plaster_white: 1, plaster_grey: 2, brick: 3, facade_tiles: 4, concrete_wall: 5, corrugated: 6, roof_tiles: 7, roof_grey: 8, concrete: 9 };
+// Clean palettes (sRGB hex) per plan style: walls, trims, roofs.
+const PALETTES = {
+  office: { wall: [0xe2ddd3, 0xcbd2d9, 0xb7c4cf, 0xd8c6ad, 0xb4c1b9, 0xd0c3b6, 0xa5b4c0, 0xdccdbb, 0xc2b8c9], trim: [0xf4f1ea, 0x7d858c, 0x5d6670], roof: [0xc4c6c8, 0xb3b6b9] },
+  glass: { wall: [0xc6d0d9, 0xb0bcc7, 0xd3d9de, 0xa4b3c0, 0x9fb0a9], trim: [0xeef1f4, 0x8a96a2], roof: [0xbfc3c7] },
+  brick: { wall: [0xc9785f, 0xb86a52, 0xd08a6a, 0xa85f4a], trim: [0xefe6da, 0xd9cbb8], roof: [0x9c9fa3, 0xb0b3b6] },
+  hotel: { wall: [0xeee5d6, 0xefd8bf, 0xd9e5e8, 0xf0d2c2, 0xe6d9a9], trim: [0xfbfbf9, 0xcfd8dc], roof: [0xc9cbcd] },
+  house: { wall: [0xf4d9b8, 0xcfe3d4, 0xd6e4f0, 0xf2c9c2, 0xf3ecd5, 0xe2d4ec, 0xf6e7a8], trim: [0xfbfaf7, 0xefe9df], roof: [0xb5533c, 0x5f6b78, 0x8a4f3d, 0x6e7c6a] },
+  warehouse: { wall: [0xa7b1b8, 0xb9b0a0, 0x93a3a0, 0xb4a99a], trim: [0x6b737a, 0x575f66], roof: [0x9aa0a6, 0x8c9196] },
+};
 
-/** Choose wall + roof layers for a plan box style. */
-export function surfacesFor(style, rng) {
-  const s = surfacesForStyle(style, rng);
-  s.windows = style !== STYLE.house && style !== STYLE.warehouse;
-  return s;
+/** sRGB hex → linear [r,g,b] (vertex colours are linear). */
+export function linearRGB(hex) {
+  const c = new THREE.Color().setHex(hex); // three converts sRGB hex to linear working space
+  return [c.r, c.g, c.b];
 }
 
-function surfacesForStyle(style, rng) {
-  switch (style) {
-    case STYLE.house: return { wall: rng.pick([LAYER.plaster_white, LAYER.plaster_beige, LAYER.plaster_white, LAYER.brick]), roof: rng.pick([LAYER.roof_tiles, LAYER.roof_tiles, LAYER.roof_grey]) };
-    case STYLE.warehouse: return { wall: rng.pick([LAYER.corrugated, LAYER.corrugated, LAYER.concrete_wall]), roof: LAYER.concrete };
-    case STYLE.hotel: return { wall: rng.pick([LAYER.plaster_white, LAYER.plaster_beige]), roof: LAYER.concrete };
-    case STYLE.brick: return { wall: LAYER.brick, roof: LAYER.concrete };
-    case STYLE.glass: return { wall: rng.pick([LAYER.facade_tiles, LAYER.concrete_wall, LAYER.facade_tiles]), roof: LAYER.concrete };
-    default: return { wall: rng.pick([LAYER.concrete_wall, LAYER.plaster_grey, LAYER.facade_tiles, LAYER.plaster_beige]), roof: LAYER.concrete };
-  }
+/** Clean colours for a plan box style (deterministic via rng). */
+export function paletteFor(style, rng) {
+  const P = style === STYLE.house ? PALETTES.house : style === STYLE.warehouse ? PALETTES.warehouse : style === STYLE.hotel ? PALETTES.hotel
+    : style === STYLE.brick ? PALETTES.brick : style === STYLE.glass ? PALETTES.glass : PALETTES.office;
+  return {
+    wall: linearRGB(rng.pick(P.wall)),
+    trim: linearRGB(rng.pick(P.trim)),
+    roof: linearRGB(rng.pick(P.roof)),
+    windows: style !== STYLE.house && style !== STYLE.warehouse,
+  };
 }
 
 /** Which kit kind suits a plan box. */
@@ -137,8 +145,8 @@ class ChunkGeo {
     this.jobs = [];
     this.verts = 0;
   }
-  add(src, place, surf, tint) {
-    this.jobs.push({ src, place, surf, tint });
+  add(src, place, pal) {
+    this.jobs.push({ src, place, pal });
     this.verts += src.cls.length * 3;
   }
   build() {
@@ -151,18 +159,23 @@ class ChunkGeo {
     const mat = new Uint8Array(n * 2);
     let v = 0;
     const nm = new THREE.Matrix3();
-    for (const { src, place, surf, tint } of this.jobs) {
+    const byte = (c) => c.map((v) => Math.round(Math.min(1, v / 1.3) * 255));
+    const glassC = byte([0.05, 0.065, 0.08]);
+    const doorC = byte([0.12, 0.1, 0.09]);
+    for (const { src, place, pal } of this.jobs) {
       const e = place.elements;
       nm.getNormalMatrix(place);
       const ne = nm.elements;
-      const tw = tint.map((c) => Math.round(Math.min(1, c / 1.3) * 255));
-      const tt = [Math.round(0.82 / 1.3 * 255), Math.round(0.82 / 1.3 * 255), Math.round(0.8 / 1.3 * 255)];
-      const tg = [196, 196, 196];
+      const cw = byte(pal.wall);
+      const ct = byte(pal.trim);
+      const cr = byte(pal.roof);
       for (let t = 0; t < src.cls.length; t++) {
         let k = src.cls[t];
-        if (k === CLS.wall && !src.hasGlass && surf.windows && Math.abs(src.nrm[t * 9 + 1]) < 0.5) k = CLS.windowWall;
-        const layer = k === CLS.roof ? surf.roof : k === CLS.trim ? LAYER.concrete : surf.wall;
-        const tc = k === CLS.wall || k === CLS.windowWall ? tw : k === CLS.trim ? tt : tg;
+        if (k === CLS.wall && !src.hasGlass && pal.windows && Math.abs(src.nrm[t * 9 + 1]) < 0.5) k = CLS.windowWall;
+        // Upward-facing wall/trim faces are roof tops (flat kit roofs).
+        if ((k === CLS.wall || k === CLS.trim) && src.nrm[t * 9 + 1] > 0.8) k = CLS.roof;
+        const layer = 0;
+        const tc = k === CLS.roof ? cr : k === CLS.trim ? ct : k === CLS.glass ? glassC : k === CLS.door ? doorC : cw;
         for (let j = 0; j < 3; j++, v++) {
           const o = (t * 3 + j) * 3;
           const x = src.pos[o];
@@ -206,83 +219,66 @@ class ChunkGeo {
   }
 }
 
-/** The shared building material (texture arrays + night windows). */
-export function kitMaterial(arrays, shared) {
+/** The shared clean building material (vertex colours + procedural windows + night lights). */
+export function kitMaterial(shared) {
   // color 1.3 undoes the /1.3 headroom of the byte vertex colours.
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, color: new THREE.Color(1.3, 1.3, 1.3) });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, color: new THREE.Color(1.3, 1.3, 1.3) });
   mat.name = 'kit-buildings';
-  const tiles = arrays.sizes.map((s) => s);
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uWallC = { value: arrays.color };
-    sh.uniforms.uWallN = { value: arrays.normal };
-    sh.uniforms.uWallA = { value: arrays.arm };
-    sh.uniforms.uTile = { value: tiles };
     sh.uniforms.uNight = shared.uNight;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aMat;\nvarying vec2 vMat;\nvarying vec2 vWuv;\nvarying vec3 vWpos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat;\nvWuv = uv;\nvWpos = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform highp sampler2DArray uWallC;
-uniform highp sampler2DArray uWallN;
-uniform highp sampler2DArray uWallA;
-uniform float uTile[${tiles.length}];
 uniform float uNight;
 varying vec2 vMat;
 varying vec2 vWuv;
 varying vec3 vWpos;
-float kitHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-mat3 kitTangentFrame(vec3 eye_pos, vec3 surf_norm, vec2 uv) {
-  vec3 q0 = dFdx(eye_pos); vec3 q1 = dFdy(eye_pos);
-  vec2 st0 = dFdx(uv); vec2 st1 = dFdy(uv);
-  vec3 N = surf_norm; vec3 q1perp = cross(q1, N); vec3 q0perp = cross(N, q0);
-  vec3 T = q1perp * st0.x + q0perp * st1.x; vec3 B = q1perp * st0.y + q0perp * st1.y;
-  float det = max(dot(T, T), dot(B, B));
-  float s = (det == 0.0) ? 0.0 : inversesqrt(det);
-  return mat3(T * s, B * s, N);
-}`)
-      .replace('#include <map_fragment>', `
-float kLayer = floor(vMat.x + 0.5);
+float kitHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
 float kCls = floor(vMat.y + 0.5);
 bool kGlass = kCls == 2.0;
+bool kFrame = false;
 float kFar = 0.0;
-if (kCls == 5.0 && vWuv.y > 4.2) {
-  // Procedural window grid (3.2 m bays, 3.6 m floors) on glazing-less kit walls.
-  vec2 kc = vec2(vWuv.x / 3.2, vWuv.y / 3.6);
+float kBand = 0.0;
+if (kCls == 5.0 && vWuv.y > 4.0) {
+  // Clean window grid: 3.2 m bays, 3.6 m floors, glazing inside a thin frame.
+  vec2 kc = vec2(vWuv.x / 3.2, (vWuv.y - 0.4) / 3.6);
   vec2 f = fract(kc);
-  // Fade the grid out once a window is only a few pixels (no shimmer).
-  kFar = smoothstep(0.1, 0.3, max(fwidth(kc.x), fwidth(kc.y)));
-  if (kFar < 0.5 && f.x > 0.14 && f.x < 0.86 && f.y > 0.24 && f.y < 0.88) kGlass = true;
+  kFar = smoothstep(0.09, 0.24, max(fwidth(kc.x), fwidth(kc.y)));
+  if (kFar < 0.5) {
+    bool inner = f.x > 0.17 && f.x < 0.83 && f.y > 0.27 && f.y < 0.86;
+    bool outer = f.x > 0.13 && f.x < 0.87 && f.y > 0.23 && f.y < 0.9;
+    if (inner) kGlass = true;
+    else if (outer) kFrame = true;
+    // Slab line at each floor.
+    kBand = 1.0 - smoothstep(0.0, 0.035, abs(f.y - 0.06));
+  }
 }
-bool kDoor = kCls == 3.0;
-float kTile = 3.0;
-for (int i = 0; i < ${tiles.length}; i++) if (float(i) == kLayer) kTile = uTile[i];
-vec2 kUv = vWuv / kTile;
-vec4 kC = texture(uWallC, vec3(kUv, kLayer));
-vec4 kA = texture(uWallA, vec3(kUv, kLayer));
-vec3 kN = texture(uWallN, vec3(kUv, kLayer)).xyz * 2.0 - 1.0;
-if (kGlass) diffuseColor.rgb *= vec3(0.05, 0.07, 0.09);
-else if (kDoor) diffuseColor.rgb *= kC.rgb * 0.35;
-else diffuseColor.rgb *= kC.rgb * mix(1.0, kA.r, 0.6) * (1.0 - 0.38 * kFar);`)
+vec3 kBase = diffuseColor.rgb;
+// Soft occlusion at street level, a touch lighter towards the sky.
+float kAo = mix(0.74, 1.0, smoothstep(0.0, 3.5, vWpos.y)) * (1.0 + 0.05 * smoothstep(12.0, 70.0, vWpos.y));
+if (kGlass) diffuseColor.rgb = vec3(0.045, 0.06, 0.075);
+else if (kFrame) diffuseColor.rgb = min(kBase * 1.1 + 0.03, vec3(1.0));
+else if (kCls == 3.0) diffuseColor.rgb = kBase;
+else diffuseColor.rgb = kBase * kAo * (1.0 - 0.28 * kFar) * (1.0 - 0.12 * kBand);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = kGlass ? 0.07 : kA.g;`)
+roughnessFactor = kGlass ? 0.06 : kFrame ? 0.45 : kCls == 4.0 ? 0.92 : 0.84;`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-metalnessFactor = kGlass ? 0.85 : kA.b;`)
-      .replace('#include <normal_fragment_maps>', `
-if (!kGlass) { normal = normalize(kitTangentFrame(-vViewPosition, normal, kUv) * kN); }`)
+metalnessFactor = kGlass ? 0.85 : kFrame ? 0.2 : 0.0;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (kFar > 0.0 && !kGlass) totalEmissiveRadiance += vec3(1.0, 0.75, 0.45) * 0.12 * kFar * uNight;
 if (kGlass && uNight > 0.01) {
-  // Lit office floors / rooms: one random value per ~3 m window cell.
   // One random value per floor and ~8 m bay: whole rooms/offices light up.
-  vec3 cell = floor(vec3(vWpos.x / 8.0, vWpos.y / 3.4, vWpos.z / 8.0));
+  vec3 cell = floor(vec3(vWpos.x / 8.0, vWpos.y / 3.6, vWpos.z / 8.0));
   float r = kitHash(cell);
-  float lit = step(r, 0.42) * uNight;
-  vec3 warm = mix(vec3(1.0, 0.68, 0.36), vec3(0.78, 0.86, 1.0), step(0.82, fract(r * 13.0)));
+  float lit = step(0.45, r) * uNight;
+  vec3 warm = mix(vec3(1.0, 0.78, 0.5), vec3(0.85, 0.9, 1.0), step(0.8, r));
   totalEmissiveRadiance += warm * lit * (0.35 + 0.35 * fract(r * 7.0));
 }`);
   };
-  mat.customProgramCacheKey = () => 'kit-buildings-v3';
+  mat.customProgramCacheKey = () => 'kit-buildings-clean-v2';
   return mat;
 }
 
@@ -291,14 +287,7 @@ if (kGlass && uNight > 0.01) {
  * @returns {Promise<null | {group, chunks: Map, material}>}
  */
 export async function buildKitBuildings(plan, layout, assets, quality) {
-  if (!assets || !assets.available || !assets.catalog.wallArray) return null;
-  const wa = assets.catalog.wallArray;
-  const [color, normal, arm] = await Promise.all([
-    assets.texture(wa.maps.color.path, { srgb: true }),
-    assets.texture(wa.maps.normal.path),
-    assets.texture(wa.maps.arm.path),
-  ]);
-  if (!color || !normal || !arm) return null;
+  if (!assets || !assets.available) return null;
   const entries = assets.list('models').filter((m) => m.group === 'building');
   const lodOf = (e) => Math.min(2, e.files.length - 1);
   const loaded = await Promise.all(entries.map(async (e) => {
@@ -354,16 +343,13 @@ export async function buildKitBuildings(plan, layout, assets, quality) {
       const horiz = Math.sqrt(sx * sz);
       sy = clamp(H / model.size[1], horiz * 0.6, horiz * 1.7);
     }
-    const surf = surfacesFor(b.style, rng);
-    const c = b.color || [0.8, 0.8, 0.8];
-    const lum = (c[0] + c[1] + c[2]) / 3 || 1;
-    const tint = c.map((v) => clamp(0.55 + 0.45 * (v / lum), 0.6, 1.25));
+    const pal = paletteFor(b.style, rng);
     const place = new THREE.Matrix4().compose(new THREE.Vector3(b.x, 0, b.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot), new THREE.Vector3(swap ? sz : sx, sy, swap ? sx : sz));
     const ch = chunkOf(b.x, b.z);
-    ch.lods[0].add(model.lods[0], place, surf, tint);
-    ch.lods[1].add(model.lods[1], place, surf, tint);
+    ch.lods[0].add(model.lods[0], place, pal);
+    ch.lods[1].add(model.lods[1], place, pal);
     ch.count++;
-    placed.push({ id: model.id, x: b.x, z: b.z, h: model.size[1] * sy, x0: b.x - b.w / 2 - 0.3, x1: b.x + b.w / 2 + 0.3, z0: b.z - b.d / 2 - 0.3, z1: b.z + b.d / 2 + 0.3 });
+    placed.push({ id: model.id, x: b.x, z: b.z, h: model.size[1] * sy, x0: b.x - b.w / 2 - 0.3, x1: b.x + b.w / 2 + 0.3, z0: b.z - b.d / 2 - 0.3, z1: b.z + b.d / 2 + 0.3, pal });
   }
   // Everything standing on a replaced lot (tiers, rooftop units, gable roofs)
   // becomes part of the far impostor instead of being drawn next to the kit mesh.
@@ -371,10 +357,15 @@ export async function buildKitBuildings(plan, layout, assets, quality) {
   const replacedBoxes = [];
   const keptBoxes = [];
   for (const b of boxes) (b.style !== STYLE.container && inside(b.x, b.z) ? replacedBoxes : keptBoxes).push(b);
+  // Far impostors take the kit building's palette so the LOD switch keeps its colour.
+  for (const b of replacedBoxes) {
+    const lot = placed.find((p) => b.x > p.x0 && b.x < p.x1 && b.z > p.z0 && b.z < p.z1);
+    if (lot) b.color = b.y === 0 ? lot.pal.wall.slice() : lot.pal.trim.map((v, i) => (v + lot.pal.wall[i]) / 2);
+  }
   const replacedRoofs = [];
   const keptRoofs = [];
   for (const r of plan.roofs) (inside(r.x, r.z) ? replacedRoofs : keptRoofs).push(r);
-  const material = kitMaterial({ color, normal, arm, sizes: wa.sizes }, shared);
+  const material = kitMaterial(shared);
   const group = new THREE.Group();
   group.name = 'kit-buildings';
   for (const ch of chunks.values()) {

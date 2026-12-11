@@ -32,9 +32,28 @@ cpSync(join(root, 'web'), dist, { recursive: true });
 // Without assets/build the game runs in its procedural fallback mode.
 const assetBuild = join(root, 'assets/build');
 if (existsSync(join(assetBuild, 'catalog.json'))) {
-  cpSync(assetBuild, join(dist, 'assets'), { recursive: true });
+  // Copy only what the catalog references: stale outputs from older asset
+  // builds (e.g. the pre-1.2 wall texture arrays) never reach the APK.
+  const catalog = JSON.parse(readFileSync(join(assetBuild, 'catalog.json'), 'utf8'));
+  const files = new Set();
+  const walk = (o) => {
+    if (!o || typeof o !== 'object') return;
+    if (typeof o.path === 'string') files.add(o.path);
+    for (const v of Object.values(o)) walk(v);
+  };
+  walk(catalog);
+  mkdirSync(join(dist, 'assets'), { recursive: true });
+  cpSync(join(assetBuild, 'catalog.json'), join(dist, 'assets/catalog.json'));
+  let copied = 0;
+  for (const f of files) {
+    const src = join(assetBuild, f);
+    if (!existsSync(src)) throw new Error(`catalog references missing asset ${f}`);
+    mkdirSync(dirname(join(dist, 'assets', f)), { recursive: true });
+    cpSync(src, join(dist, 'assets', f));
+    copied++;
+  }
+  console.log(`copied ${copied} catalog assets -> dist/assets`);
   cpSync(join(root, 'node_modules/three/examples/jsm/libs/basis'), join(dist, 'assets/basis'), { recursive: true });
-  console.log('copied assets/build -> dist/assets');
 } else console.warn('[build-web] assets/build missing: building without art assets (procedural fallback)');
 
 if (serve) {

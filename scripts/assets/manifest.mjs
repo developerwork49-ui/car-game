@@ -122,21 +122,14 @@ const PH_TEX = (role, id, size) => ({
   id: role, source: 'Poly Haven', licence: 'CC0 1.0', page: `https://polyhaven.com/a/${id}`,
   polyhaven: id, size, maps: ['Diffuse', 'nor_gl', 'arm'],
 });
+// Ground surfaces only: since 1.2 buildings are finished in clean procedural
+// colours instead of photo-scanned wall textures.
 export const SURFACES = [
   PH_TEX('asphalt', 'asphalt_02', 4),
   PH_TEX('sidewalk', 'large_grey_tiles', 2.5),
   PH_TEX('concrete', 'concrete_floor_02', 3),
   PH_TEX('sand', 'coast_sand_01', 5),
   PH_TEX('grass', 'leafy_grass', 3),
-  PH_TEX('plaster_beige', 'beige_wall_001', 3),
-  PH_TEX('plaster_white', 'white_plaster_02', 3),
-  PH_TEX('plaster_grey', 'painted_plaster_wall', 3),
-  PH_TEX('brick', 'red_brick_03', 2.5),
-  PH_TEX('facade_tiles', 'rectangular_facade_tiles', 4),
-  PH_TEX('concrete_wall', 'concrete_wall_007', 3),
-  PH_TEX('corrugated', 'corrugated_iron', 3),
-  PH_TEX('roof_tiles', 'roof_09', 3),
-  PH_TEX('roof_grey', 'grey_roof_01', 3),
 ];
 
 export const ALL = [...VEHICLES, ...BUILDINGS, ...PROPS, ...HDRIS, ...SURFACES];

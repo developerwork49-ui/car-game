@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { selectLod, lodDistances, LodManager } from '../src/world/lod.js';
-import { classify, CLS, frontRotation, kindFor, pickModel, surfacesFor, LAYER } from '../src/world/kitBuildings.js';
+import { classify, CLS, frontRotation, kindFor, pickModel, paletteFor } from '../src/world/kitBuildings.js';
 import { STYLE } from '../src/world/cityPlan.js';
 import { QUALITY } from '../src/config.js';
 import { RNG } from '../src/core/rng.js';
@@ -83,9 +83,22 @@ test('kit kind and surfaces follow the plan style', () => {
   assert.equal(kindFor(STYLE.office, 90), 'tower');
   assert.equal(kindFor(STYLE.brick, 20), 'midrise');
   const rng = new RNG(1);
-  assert.equal(surfacesFor(STYLE.brick, rng).wall, LAYER.brick);
-  assert.ok([LAYER.corrugated, LAYER.concrete_wall].includes(surfacesFor(STYLE.warehouse, rng).wall));
-  assert.ok([LAYER.roof_tiles, LAYER.roof_grey].includes(surfacesFor(STYLE.house, rng).roof));
+  // Clean stylised palettes: flat colours, no texture layers.
+  const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const sat = (c) => Math.max(...c) - Math.min(...c);
+  for (let i = 0; i < 20; i++) {
+    const brick = paletteFor(STYLE.brick, rng).wall;
+    assert.ok(brick[0] > brick[1] && brick[1] > brick[2], 'brick reads terracotta');
+    const house = paletteFor(STYLE.house, rng);
+    assert.ok(lum(house.wall) > 0.4, 'houses are light pastels');
+    assert.equal(house.windows, false);
+    const ware = paletteFor(STYLE.warehouse, rng);
+    assert.ok(sat(ware.wall) < 0.16, 'warehouses are muted');
+    const office = paletteFor(STYLE.office, rng);
+    assert.equal(office.windows, true);
+    for (const c of [brick, house.wall, ware.wall, office.wall]) for (const v of c) assert.ok(v >= 0 && v <= 1);
+  }
+  assert.deepEqual(paletteFor(STYLE.glass, new RNG(5)), paletteFor(STYLE.glass, new RNG(5)), 'deterministic');
 });
 
 test('pickModel prefers matching proportions and is deterministic', () => {
